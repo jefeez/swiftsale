@@ -19,8 +19,9 @@ import {
   Boxes,
   Sparkles,
 } from 'lucide-react';
+import { NumericFormat } from 'react-number-format';
 import { MoneyTextField } from '@/components/ui/MoneyTextField';
-import { formatBRL, formatForMoneyInput, parseMoneyString, roundBRL } from '@/lib/money';
+import { formatBRL, formatForMoneyInput, roundBRL } from '@/lib/money';
 
 interface Props {
   onBack: () => void;
@@ -28,8 +29,8 @@ interface Props {
 
 type FormState = {
   name: string;
-  /** Texto digitado no campo de custo (parse com `parseMoneyString`). */
-  costInput: string;
+  /** Custo em reais; `null` = vazio */
+  costReais: number | null;
   marginPercent: number;
   saleType: SaleType;
   sku: string;
@@ -39,7 +40,7 @@ type FormState = {
 
 const empty: FormState = {
   name: '',
-  costInput: '',
+  costReais: null,
   marginPercent: DEFAULT_MARGIN_PERCENT,
   saleType: 'unit',
   sku: '',
@@ -56,8 +57,7 @@ export function ProductManager({ onBack }: Props) {
   const [search, setSearch] = useState('');
 
   const marginDecimal = Number.isFinite(form.marginPercent) ? form.marginPercent / 100 : 0;
-  const parsedCost = parseMoneyString(form.costInput);
-  const costForPreview = parsedCost ?? 0;
+  const costForPreview = form.costReais ?? 0;
   const salePreview = salePriceFromCost(costForPreview, marginDecimal);
 
   const filtered = products.filter((p) => {
@@ -80,7 +80,7 @@ export function ProductManager({ onBack }: Props) {
     const cost = effectiveCostPrice(p);
     setForm({
       name: p.name,
-      costInput: formatForMoneyInput(cost),
+      costReais: roundBRL(cost),
       marginPercent: effectiveMarginForForm(p),
       saleType: p.saleType,
       sku: p.sku ?? '',
@@ -102,7 +102,7 @@ export function ProductManager({ onBack }: Props) {
     const name = form.name.trim();
     if (!name) return 'Nome é obrigatório';
     if (name.length > 100) return 'Nome deve ter no máximo 100 caracteres';
-    const costVal = parseMoneyString(form.costInput);
+    const costVal = form.costReais;
     if (costVal === null || costVal <= 0) return 'Preço de custo deve ser maior que zero';
     if (costVal > 99999) return 'Preço de custo inválido';
     if (!Number.isFinite(form.marginPercent) || form.marginPercent < 0) return 'Margem inválida';
@@ -132,8 +132,8 @@ export function ProductManager({ onBack }: Props) {
       return;
     }
 
-    const mp = roundBRL(form.marginPercent);
-    const costSave = parseMoneyString(form.costInput);
+    const mp = +form.marginPercent.toFixed(2);
+    const costSave = form.costReais;
     if (costSave === null || costSave <= 0) {
       setError('Preço de custo inválido');
       return;
@@ -304,8 +304,8 @@ export function ProductManager({ onBack }: Props) {
                       id="pm-cost"
                       className="w-full py-2.5"
                       placeholder="0,00"
-                      value={form.costInput}
-                      onValueChange={(costInput) => setForm({ ...form, costInput })}
+                      value={form.costReais}
+                      onValueChange={(costReais) => setForm({ ...form, costReais })}
                       aria-label="Preço de custo em reais"
                     />
                   </div>
@@ -314,19 +314,20 @@ export function ProductManager({ onBack }: Props) {
                       <Percent className="w-3.5 h-3.5 text-primary" />
                       Margem de lucro (%) <span className="text-destructive">*</span>
                     </label>
-                    <input
+                    <NumericFormat
                       id="pm-margin"
-                      type="number"
-                      step="0.1"
-                      min="0"
-                      max="1000"
                       className="pos-input font-mono"
+                      allowNegative={false}
+                      decimalScale={2}
+                      decimalSeparator=","
+                      thousandSeparator="."
+                      suffix=" %"
                       placeholder="30"
                       value={Number.isFinite(form.marginPercent) ? form.marginPercent : ''}
-                      onChange={(e) => {
-                        const v = parseFloat(e.target.value);
-                        setForm({ ...form, marginPercent: Number.isFinite(v) ? v : 0 });
-                      }}
+                      isAllowed={(v) => v.floatValue === undefined || v.floatValue <= 1000}
+                      onValueChange={(vs) =>
+                        setForm({ ...form, marginPercent: vs.floatValue ?? 0 })
+                      }
                     />
                     <p className="text-[11px] text-muted-foreground mt-1.5 leading-snug">
                       Ao alterar a margem, o valor de venda é recalculado na hora.
@@ -343,8 +344,8 @@ export function ProductManager({ onBack }: Props) {
                     {formatBRL(salePreview)}
                   </p>
                   <p className="text-center text-[11px] text-muted-foreground mt-2 font-mono">
-                    {parsedCost !== null && parsedCost > 0
-                      ? `${formatForMoneyInput(parsedCost)} × (1 + ${Number.isFinite(form.marginPercent) ? form.marginPercent : 0}%)`
+                    {form.costReais !== null && form.costReais > 0
+                      ? `${formatForMoneyInput(form.costReais)} × (1 + ${Number.isFinite(form.marginPercent) ? form.marginPercent : 0}%)`
                       : 'Informe o custo para calcular'}
                   </p>
                 </div>
@@ -413,14 +414,16 @@ export function ProductManager({ onBack }: Props) {
                     <label className="text-xs font-semibold text-foreground mb-1.5 block" htmlFor="pm-stock">
                       Quantidade em estoque
                     </label>
-                    <input
+                    <NumericFormat
                       id="pm-stock"
-                      type="number"
-                      min="0"
                       className="pos-input font-mono"
+                      allowNegative={false}
+                      decimalScale={0}
+                      thousandSeparator="."
+                      decimalSeparator=","
                       placeholder="0"
-                      value={form.stock ?? ''}
-                      onChange={(e) => setForm({ ...form, stock: parseInt(e.target.value, 10) || 0 })}
+                      value={form.stock}
+                      onValueChange={(vs) => setForm({ ...form, stock: vs.floatValue ?? 0 })}
                     />
                   </div>
                 </div>

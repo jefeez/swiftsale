@@ -11,6 +11,7 @@ import {
   Check,
 } from 'lucide-react';
 import type { Product } from '@/types/pos';
+import { NumericFormat } from 'react-number-format';
 import { formatBRL, mulPriceByQty } from '@/lib/money';
 
 /** Atalhos comuns de peso (kg) para balança. */
@@ -21,16 +22,11 @@ const WEIGHT_PRESETS: { kg: number; label: string }[] = [
   { kg: 1, label: '1 kg' },
 ];
 
-function parseWeightInput(raw: string): number {
-  const n = parseFloat(raw.replace(',', '.').trim());
-  return n;
-}
-
 export function ProductGrid() {
   const { products, addToCart } = usePOSStore();
   const [search, setSearch] = useState('');
   const [weightModal, setWeightModal] = useState<Product | null>(null);
-  const [weightValue, setWeightValue] = useState('');
+  const [weightKg, setWeightKg] = useState<number | undefined>(undefined);
   const [feedback, setFeedback] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -51,7 +47,7 @@ export function ProductGrid() {
   const handleAdd = (product: Product) => {
     if (product.saleType === 'weight') {
       setWeightModal(product);
-      setWeightValue('');
+      setWeightKg(undefined);
       return;
     }
     const err = addToCart(product);
@@ -60,8 +56,8 @@ export function ProductGrid() {
 
   const handleWeightConfirm = () => {
     if (!weightModal) return;
-    const qty = parseWeightInput(weightValue);
-    if (isNaN(qty) || qty <= 0) {
+    const qty = weightKg;
+    if (qty === undefined || qty <= 0 || !Number.isFinite(qty)) {
       showFeedback('Peso inválido', '');
       return;
     }
@@ -70,7 +66,8 @@ export function ProductGrid() {
     setWeightModal(null);
   };
 
-  const weightKgParsed = weightModal ? parseWeightInput(weightValue) : NaN;
+  const weightKgParsed =
+    weightModal && weightKg !== undefined && weightKg > 0 && Number.isFinite(weightKg) ? weightKg : NaN;
   const weightSubtotalPreview =
     weightModal && !isNaN(weightKgParsed) && weightKgParsed > 0
       ? mulPriceByQty(weightModal.price, weightKgParsed)
@@ -246,14 +243,16 @@ export function ProductGrid() {
                     <label className="sr-only" htmlFor="weight-kg-input">
                       Peso em quilogramas
                     </label>
-                    <input
+                    <NumericFormat
                       id="weight-kg-input"
-                      type="text"
-                      inputMode="decimal"
-                      placeholder="0,000"
                       className="pos-input pr-14 font-mono text-xl text-center py-3 rounded-xl"
-                      value={weightValue}
-                      onChange={(e) => setWeightValue(e.target.value)}
+                      allowNegative={false}
+                      decimalScale={3}
+                      decimalSeparator=","
+                      thousandSeparator="."
+                      placeholder="0,000"
+                      value={weightKg === undefined ? '' : weightKg}
+                      onValueChange={(vs) => setWeightKg(vs.floatValue)}
                       onKeyDown={(e) => e.key === 'Enter' && handleWeightConfirm()}
                       autoFocus
                     />
@@ -273,7 +272,7 @@ export function ProductGrid() {
                     <button
                       key={kg}
                       type="button"
-                      onClick={() => setWeightValue(String(kg))}
+                      onClick={() => setWeightKg(kg)}
                       className="pos-btn-secondary px-3 py-2 rounded-xl text-sm font-semibold border-border/80 hover:border-accent/40 hover:bg-accent/5"
                     >
                       {label}

@@ -19,7 +19,7 @@ import { usePOSStore } from '@/stores/posStore';
 import { buildFiadoLedger, customerFiadoBalance, saleFiadoBalance } from '@/lib/credit';
 import type { CreditSettlementMethod } from '@/types/pos';
 import { MoneyTextField } from '@/components/ui/MoneyTextField';
-import { formatBRL, formatForMoneyInput, parseMoneyString } from '@/lib/money';
+import { formatBRL, roundBRL } from '@/lib/money';
 
 const SETTLEMENT_METHODS: { value: CreditSettlementMethod; label: string; icon: React.ReactNode }[] = [
   { value: 'cash', label: 'Dinheiro', icon: <Banknote className="w-4 h-4" /> },
@@ -41,7 +41,7 @@ export default function ContasFiadoPage() {
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [paySaleId, setPaySaleId] = useState('');
-  const [payAmount, setPayAmount] = useState('');
+  const [payReais, setPayReais] = useState<number | null>(null);
   const [payMethod, setPayMethod] = useState<CreditSettlementMethod>('cash');
   const [payNote, setPayNote] = useState('');
   const [payError, setPayError] = useState('');
@@ -122,21 +122,21 @@ export default function ContasFiadoPage() {
 
   useEffect(() => {
     if (!paySaleId) {
-      setPayAmount('');
+      setPayReais(null);
       return;
     }
     const s = sales.find((x) => x.id === paySaleId);
-    if (s) setPayAmount(formatForMoneyInput(saleFiadoBalance(s)));
+    if (s) setPayReais(roundBRL(saleFiadoBalance(s)));
   }, [paySaleId, sales]);
 
   const handleRegisterPayment = (e: FormEvent) => {
     e.preventDefault();
     setPayError('');
-    const amt = parseMoneyString(payAmount);
-    if (amt === null || amt <= 0) {
+    if (payReais === null || payReais <= 0) {
       setPayError('Valor inválido');
       return;
     }
+    const amt = roundBRL(payReais);
     const err = registerCreditPayment(paySaleId, amt, payMethod, payNote);
     if (err) {
       setPayError(err);
@@ -307,10 +307,11 @@ export default function ContasFiadoPage() {
                             id="pay-amt"
                             className="w-full text-base py-2.5"
                             placeholder="0,00"
-                            value={payAmount}
-                            onValueChange={setPayAmount}
+                            value={payReais}
+                            onValueChange={setPayReais}
                             required
                             aria-label="Valor do recebimento em reais"
+                            selectOnFocus
                           />
                           <p className="text-[11px] text-muted-foreground mt-1.5 leading-snug">
                             Pode ser parcial ou total do saldo da venda selecionada.

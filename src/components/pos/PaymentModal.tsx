@@ -3,15 +3,7 @@ import { usePOSStore } from '@/stores/posStore';
 import type { PaymentEntry, PaymentMethod, Sale } from '@/types/pos';
 import { sumCreditFromPayments } from '@/lib/credit';
 import { breakDownChangeBRL, sumCashReceived, summarizeChangeBreakdown } from '@/lib/cashChange';
-import {
-  formatBRL,
-  formatForMoneyInput,
-  mulPriceByQty,
-  parseMoneyString,
-  subBRL,
-  sumBRL,
-  toCents,
-} from '@/lib/money';
+import { formatBRL, formatMoneyInputBlur, mulPriceByQty, roundBRL, subBRL, sumBRL, toCents } from '@/lib/money';
 import { MoneyTextField } from '@/components/ui/MoneyTextField';
 import { filterCustomersSmart } from '@/lib/customerSearch';
 import {
@@ -53,7 +45,7 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
   const total = getCartTotal();
   const [payments, setPayments] = useState<PaymentEntry[]>([]);
   const [currentMethod, setCurrentMethod] = useState<PaymentMethod>('cash');
-  const [currentAmount, setCurrentAmount] = useState('');
+  const [currentAmount, setCurrentAmount] = useState<number | null>(null);
   const [customerId, setCustomerId] = useState('');
   const [customerSearch, setCustomerSearch] = useState('');
   const [error, setError] = useState('');
@@ -61,9 +53,8 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
   const totalPaid = sumBRL(...payments.map((p) => p.amount));
 
   const draftAmount = useMemo(() => {
-    const n = parseMoneyString(currentAmount);
-    if (n === null || n <= 0) return 0;
-    return n;
+    if (currentAmount === null || currentAmount <= 0) return 0;
+    return roundBRL(currentAmount);
   }, [currentAmount]);
 
   /** Inclui o valor digitado no campo (igual à finalização). */
@@ -109,7 +100,7 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
   useEffect(() => {
     if (open) {
       setPayments([]);
-      setCurrentAmount('');
+      setCurrentAmount(null);
       setError('');
       setCurrentMethod('cash');
       setCustomerId('');
@@ -122,28 +113,27 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
   const needsCustomer = creditInPayments > 0 || currentMethod === 'credit';
 
   const addPayment = useCallback(() => {
-    const amount = parseMoneyString(currentAmount);
-    if (amount === null || amount <= 0) {
+    if (currentAmount === null || currentAmount <= 0) {
       setError('Valor inválido');
       return;
     }
+    const amount = roundBRL(currentAmount);
     setPayments((prev) => [...prev, { method: currentMethod, amount }]);
-    setCurrentAmount('');
+    setCurrentAmount(null);
     setError('');
   }, [currentAmount, currentMethod]);
 
   const payFull = useCallback(() => {
     if (remaining <= 0) return;
     setPayments((prev) => [...prev, { method: currentMethod, amount: remaining }]);
-    setCurrentAmount('');
+    setCurrentAmount(null);
   }, [currentMethod, remaining]);
 
   const handleFinalize = useCallback(() => {
     const allPayments: PaymentEntry[] = payments.length > 0 ? [...payments] : [];
 
-    const amount = parseMoneyString(currentAmount);
-    if (amount !== null && amount > 0) {
-      allPayments.push({ method: currentMethod, amount });
+    if (currentAmount !== null && currentAmount > 0) {
+      allPayments.push({ method: currentMethod, amount: roundBRL(currentAmount) });
     }
 
     if (allPayments.length === 0) {
@@ -369,7 +359,7 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
                     <MoneyTextField
                       id="pay-current-amount"
                       className="py-3 text-base flex-1 w-full"
-                      placeholder={`Restante: ${formatForMoneyInput(Math.max(0, remaining))}`}
+                      placeholder={`Restante: ${formatMoneyInputBlur(Math.max(0, remaining))}`}
                       value={currentAmount}
                       onValueChange={(v) => {
                         setCurrentAmount(v);
@@ -377,11 +367,12 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
                       }}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter') {
-                          if (payments.length === 0 && !currentAmount) payFull();
+                          if (payments.length === 0 && currentAmount === null) payFull();
                           else addPayment();
                         }
                       }}
                       autoFocus={!focusCustomerFirst}
+                      selectOnFocus
                     />
                   </div>
                   <button
