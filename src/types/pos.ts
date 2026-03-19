@@ -1,14 +1,38 @@
 export type SaleType = 'unit' | 'weight';
 export type PaymentMethod = 'cash' | 'card' | 'pix' | 'credit';
 
+/** Margem padrão em % quando o produto não tem `marginPercent` salvo. */
+export const DEFAULT_MARGIN_PERCENT = 30;
+
+/** Equivalente decimal da margem padrão (0,30 = 30%). Mantido para compatibilidade. */
+export const PRODUCT_SALE_MARGIN = DEFAULT_MARGIN_PERCENT / 100;
+
+/**
+ * Preço de venda a partir do custo.
+ * @param marginDecimal fração da margem (ex.: 0,30 para 30%; use `marginPercent / 100`).
+ */
+export function salePriceFromCost(cost: number, marginDecimal: number = DEFAULT_MARGIN_PERCENT / 100): number {
+  if (!Number.isFinite(cost) || cost < 0) return 0;
+  if (!Number.isFinite(marginDecimal) || marginDecimal < 0) marginDecimal = 0;
+  return +(cost * (1 + marginDecimal)).toFixed(2);
+}
+
 /** Forma de quitação de fiado (pagamentos posteriores à venda). */
 export type CreditSettlementMethod = 'cash' | 'card' | 'pix';
 
 export interface Product {
   id: string;
   name: string;
+  /** Preço de venda ao público (= custo × 1,30 com margem padrão). */
   price: number;
   saleType: SaleType;
+  /** Código interno / SKU (opcional). */
+  sku?: string;
+  /** Preço de custo (compra). */
+  costPrice?: number;
+  /** Margem de lucro em % sobre o custo (ex.: 30 = preço de venda = custo × 1,30). */
+  marginPercent?: number;
+  /** Código de barras (EAN, etc.). */
   barcode?: string;
   stock?: number;
 }

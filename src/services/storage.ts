@@ -1,5 +1,6 @@
 // Abstraction layer for persistence - ready for future API replacement
 import type { Product, Sale, POSConfig, CartItem, PaymentEntry, CreditSettlement } from '@/types/pos';
+import { salePriceFromCost, DEFAULT_MARGIN_PERCENT } from '@/types/pos';
 import type { Customer } from '@/types/customer';
 import type { StaffMember } from '@/types/staff';
 
@@ -230,18 +231,24 @@ function defaultFiadoSales(): Sale[] {
 }
 
 function defaultProducts(): Product[] {
-  return [
-    { id: '1', name: 'Arroz 5kg', price: 24.90, saleType: 'unit', barcode: '7891234560001', stock: 50 },
-    { id: '2', name: 'Feijão 1kg', price: 8.49, saleType: 'unit', barcode: '7891234560002', stock: 40 },
-    { id: '3', name: 'Açúcar 1kg', price: 5.29, saleType: 'unit', barcode: '7891234560003', stock: 60 },
-    { id: '4', name: 'Café 500g', price: 18.90, saleType: 'unit', barcode: '7891234560004', stock: 30 },
-    { id: '5', name: 'Leite Integral 1L', price: 5.99, saleType: 'unit', barcode: '7891234560005', stock: 80 },
-    { id: '6', name: 'Óleo de Soja 900ml', price: 7.49, saleType: 'unit', barcode: '7891234560006', stock: 35 },
-    { id: '7', name: 'Macarrão 500g', price: 4.29, saleType: 'unit', barcode: '7891234560007', stock: 55 },
-    { id: '8', name: 'Banana (kg)', price: 5.99, saleType: 'weight', barcode: '2000000000001', stock: 100 },
-    { id: '9', name: 'Tomate (kg)', price: 8.99, saleType: 'weight', barcode: '2000000000002', stock: 80 },
-    { id: '10', name: 'Cebola (kg)', price: 4.49, saleType: 'weight', barcode: '2000000000003', stock: 70 },
-    { id: '11', name: 'Pão Francês (kg)', price: 14.90, saleType: 'weight', stock: 30 },
-    { id: '12', name: 'Queijo Mussarela (kg)', price: 39.90, saleType: 'weight', stock: 20 },
+  const rows: Array<Omit<Product, 'price' | 'marginPercent'> & { costPrice: number; marginPercent?: number }> = [
+    { id: '1', name: 'Arroz 5kg', costPrice: 19.15, marginPercent: 30, saleType: 'unit', sku: 'GRA-ARROZ-5KG', barcode: '7891234560001', stock: 50 },
+    { id: '2', name: 'Feijão 1kg', costPrice: 6.53, marginPercent: 30, saleType: 'unit', sku: 'GRA-FEIJAO-1KG', barcode: '7891234560002', stock: 40 },
+    { id: '3', name: 'Açúcar 1kg', costPrice: 4.07, marginPercent: 30, saleType: 'unit', sku: 'DOC-ACUCAR-1KG', barcode: '7891234560003', stock: 60 },
+    { id: '4', name: 'Café 500g', costPrice: 14.54, marginPercent: 30, saleType: 'unit', sku: 'BEB-CAFE-500G', barcode: '7891234560004', stock: 30 },
+    { id: '5', name: 'Leite Integral 1L', costPrice: 4.61, marginPercent: 30, saleType: 'unit', sku: 'BEB-LEITE-1L', barcode: '7891234560005', stock: 80 },
+    { id: '6', name: 'Óleo de Soja 900ml', costPrice: 5.76, marginPercent: 30, saleType: 'unit', sku: 'GRA-OLEO-900ML', barcode: '7891234560006', stock: 35 },
+    { id: '7', name: 'Macarrão 500g', costPrice: 3.3, marginPercent: 30, saleType: 'unit', sku: 'GRA-MACARRAO-500', barcode: '7891234560007', stock: 55 },
+    { id: '8', name: 'Banana (kg)', costPrice: 4.61, marginPercent: 30, saleType: 'weight', sku: 'HORT-BANANA-KG', barcode: '2000000000001', stock: 100 },
+    { id: '9', name: 'Tomate (kg)', costPrice: 6.92, marginPercent: 35, saleType: 'weight', sku: 'HORT-TOMATE-KG', barcode: '2000000000002', stock: 80 },
+    { id: '10', name: 'Cebola (kg)', costPrice: 3.45, marginPercent: 30, saleType: 'weight', sku: 'HORT-CEBOLA-KG', barcode: '2000000000003', stock: 70 },
+    { id: '11', name: 'Pão Francês (kg)', costPrice: 11.46, marginPercent: 30, saleType: 'weight', sku: 'PAD-PAOFRANCES-KG', barcode: '7891234560011', stock: 30 },
+    { id: '12', name: 'Queijo Mussarela (kg)', costPrice: 30.69, marginPercent: 30, saleType: 'weight', sku: 'LAT-QUEIJO-MUSS-KG', barcode: '7891234560012', stock: 20 },
   ];
+  return rows.map(({ costPrice, marginPercent = DEFAULT_MARGIN_PERCENT, ...rest }) => ({
+    ...rest,
+    costPrice,
+    marginPercent,
+    price: salePriceFromCost(costPrice, marginPercent / 100),
+  }));
 }

@@ -15,9 +15,14 @@ export function ProductGrid() {
     searchRef.current?.focus();
   }, []);
 
-  const filtered = products.filter(p => {
-    const q = search.toLowerCase();
-    return p.name.toLowerCase().includes(q) || (p.barcode && p.barcode.includes(search));
+  const filtered = products.filter((p) => {
+    const q = search.toLowerCase().trim();
+    const qRaw = search.trim();
+    if (!q) return true;
+    if (p.name.toLowerCase().includes(q)) return true;
+    if (p.barcode && p.barcode.includes(qRaw)) return true;
+    if (p.sku && p.sku.toLowerCase().includes(q)) return true;
+    return false;
   });
 
   const handleAdd = (product: Product) => {
@@ -59,7 +64,7 @@ export function ProductGrid() {
         <input
           ref={searchRef}
           type="text"
-          placeholder="Buscar produto ou código de barras..."
+          placeholder="Nome, SKU ou código de barras..."
           className="pos-input pl-11"
           value={search}
           onChange={e => setSearch(e.target.value)}
@@ -100,13 +105,16 @@ export function ProductGrid() {
             <span className="font-mono text-lg font-bold text-primary">
               R$ {product.price.toFixed(2)}
             </span>
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              {product.barcode && (
-                <span className="flex items-center gap-1">
-                  <Barcode className="w-3 h-3" />
-                  {product.barcode.slice(-6)}
-                </span>
-              )}
+            <div className="flex items-center justify-between text-xs text-muted-foreground gap-1">
+              <span className="flex items-center gap-1 min-w-0 truncate">
+                {product.sku && <span className="font-mono truncate">{product.sku}</span>}
+                {product.barcode && (
+                  <span className="flex items-center gap-1 shrink-0">
+                    <Barcode className="w-3 h-3" />
+                    {product.barcode.length > 8 ? product.barcode.slice(-8) : product.barcode}
+                  </span>
+                )}
+              </span>
               {product.stock !== undefined && (
                 <span className={product.stock <= 5 ? 'text-destructive font-semibold' : ''}>
                   Est: {product.stock}
