@@ -3,6 +3,16 @@ import { usePOSStore } from '@/stores/posStore';
 import type { PaymentEntry, PaymentMethod, Sale } from '@/types/pos';
 import { sumCreditFromPayments } from '@/lib/credit';
 import { breakDownChangeBRL, sumCashReceived, summarizeChangeBreakdown } from '@/lib/cashChange';
+import {
+  formatBRL,
+  formatForMoneyInput,
+  mulPriceByQty,
+  parseMoneyString,
+  subBRL,
+  sumBRL,
+  toCents,
+} from '@/lib/money';
+import { MoneyTextField } from '@/components/ui/MoneyTextField';
 import { filterCustomersSmart } from '@/lib/customerSearch';
 import {
   CreditCard,
@@ -48,19 +58,19 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
   const [customerSearch, setCustomerSearch] = useState('');
   const [error, setError] = useState('');
 
-  const totalPaid = payments.reduce((s, p) => s + p.amount, 0);
+  const totalPaid = sumBRL(...payments.map((p) => p.amount));
 
   const draftAmount = useMemo(() => {
-    const n = parseFloat(currentAmount.replace(',', '.'));
-    if (isNaN(n) || n <= 0) return 0;
-    return +n.toFixed(2);
+    const n = parseMoneyString(currentAmount);
+    if (n === null || n <= 0) return 0;
+    return n;
   }, [currentAmount]);
 
   /** Inclui o valor digitado no campo (igual à finalização). */
-  const grandTotal = +(totalPaid + draftAmount).toFixed(2);
-  const remaining = +(total - totalPaid).toFixed(2);
-  const remainingPreview = grandTotal < total ? +(total - grandTotal).toFixed(2) : 0;
-  const changePreview = grandTotal > total ? +(grandTotal - total).toFixed(2) : 0;
+  const grandTotal = sumBRL(totalPaid, draftAmount);
+  const remaining = subBRL(total, totalPaid);
+  const remainingPreview = grandTotal < total ? subBRL(total, grandTotal) : 0;
+  const changePreview = grandTotal > total ? subBRL(grandTotal, total) : 0;
 
   const cashReceived = useMemo(
     () => sumCashReceived(payments, currentMethod, draftAmount),
@@ -112,8 +122,8 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
   const needsCustomer = creditInPayments > 0 || currentMethod === 'credit';
 
   const addPayment = useCallback(() => {
-    const amount = parseFloat(currentAmount.replace(',', '.'));
-    if (isNaN(amount) || amount <= 0) {
+    const amount = parseMoneyString(currentAmount);
+    if (amount === null || amount <= 0) {
       setError('Valor inválido');
       return;
     }
@@ -131,8 +141,8 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
   const handleFinalize = useCallback(() => {
     const allPayments: PaymentEntry[] = payments.length > 0 ? [...payments] : [];
 
-    const amount = parseFloat(currentAmount.replace(',', '.'));
-    if (!isNaN(amount) && amount > 0) {
+    const amount = parseMoneyString(currentAmount);
+    if (amount !== null && amount > 0) {
       allPayments.push({ method: currentMethod, amount });
     }
 
@@ -208,7 +218,7 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
                     Total da venda
                   </span>
                   <p className="font-mono text-2xl sm:text-3xl xl:text-4xl font-extrabold text-primary tabular-nums leading-none">
-                    R$ {total.toFixed(2)}
+                    {formatBRL(total)}
                   </p>
                 </div>
                 <div className="flex-1 min-w-0 rounded-2xl border border-border/80 bg-muted/15 p-4 sm:p-5">
@@ -352,23 +362,17 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
                   Valor nesta forma
                 </p>
                 <div className="flex flex-col sm:flex-row gap-3">
-                  <div className="relative flex-1 min-w-0">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-mono">
-                      R$
-                    </span>
+                  <div className="flex-1 min-w-0">
                     <label className="sr-only" htmlFor="pay-current-amount">
                       Valor do pagamento
                     </label>
-                    <input
+                    <MoneyTextField
                       id="pay-current-amount"
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      placeholder={`Restante: ${Math.max(0, remaining).toFixed(2)}`}
-                      className="pos-input pl-11 py-3 font-mono text-base flex-1 w-full"
+                      className="py-3 text-base flex-1 w-full"
+                      placeholder={`Restante: ${formatForMoneyInput(Math.max(0, remaining))}`}
                       value={currentAmount}
-                      onChange={(e) => {
-                        setCurrentAmount(e.target.value);
+                      onValueChange={(v) => {
+                        setCurrentAmount(v);
                         setError('');
                       }}
                       onKeyDown={(e) => {
@@ -396,7 +400,7 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
                   className="pos-btn-accent w-full py-3 text-sm rounded-xl disabled:opacity-50 disabled:pointer-events-none"
                 >
                   Pagar restante com {METHODS.find((m) => m.method === currentMethod)?.label ?? currentMethod} —{' '}
-                  <span className="font-mono font-semibold">R$ {Math.max(0, remaining).toFixed(2)}</span>
+                  <span className="font-mono font-semibold">{formatBRL(Math.max(0, remaining))}</span>
                 </button>
               </section>
 
@@ -416,7 +420,7 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
                           {METHODS.find((m) => m.method === p.method)?.label ?? p.method}
                         </span>
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="font-mono font-semibold tabular-nums">R$ {p.amount.toFixed(2)}</span>
+                          <span className="font-mono font-semibold tabular-nums">{formatBRL(p.amount)}</span>
                           <button
                             type="button"
                             onClick={() => setPayments((prev) => prev.filter((_, idx) => idx !== i))}
@@ -445,7 +449,7 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
             {totalPaid > 0 && (
               <div className="flex justify-between text-sm text-muted-foreground">
                 <span>Na lista</span>
-                <span className="font-mono tabular-nums">R$ {totalPaid.toFixed(2)}</span>
+                <span className="font-mono tabular-nums">{formatBRL(totalPaid)}</span>
               </div>
             )}
             {draftAmount > 0 && (
@@ -453,24 +457,24 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
                 <span className="truncate pr-2">
                   No campo ({METHODS.find((m) => m.method === currentMethod)?.label ?? currentMethod})
                 </span>
-                <span className="font-mono tabular-nums shrink-0">R$ {draftAmount.toFixed(2)}</span>
+                <span className="font-mono tabular-nums shrink-0">{formatBRL(draftAmount)}</span>
               </div>
             )}
             <div className="flex justify-between text-base pt-2 border-t border-border/50">
               <span className="font-semibold text-foreground">Total recebido</span>
-              <span className="font-mono font-bold tabular-nums text-foreground">R$ {grandTotal.toFixed(2)}</span>
+              <span className="font-mono font-bold tabular-nums text-foreground">{formatBRL(grandTotal)}</span>
             </div>
             {remainingPreview > 0 && (
               <div className="flex justify-between text-sm text-destructive">
                 <span className="font-medium">Falta pagar</span>
-                <span className="font-mono font-bold tabular-nums">R$ {remainingPreview.toFixed(2)}</span>
+                <span className="font-mono font-bold tabular-nums">{formatBRL(remainingPreview)}</span>
               </div>
             )}
             {changePreview > 0 && (
               <div className="pt-3 border-t border-border/60 space-y-3">
                 <div className="flex justify-between text-base text-success font-bold">
                   <span>Troco</span>
-                  <span className="font-mono tabular-nums">R$ {changePreview.toFixed(2)}</span>
+                  <span className="font-mono tabular-nums">{formatBRL(changePreview)}</span>
                 </div>
                 {showTrocoEmDinheiro && changeSummary && changeSummary.totalPieces > 0 && (
                   <div className="rounded-xl border border-success/30 bg-success/5 overflow-hidden">
@@ -520,7 +524,7 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
                                 <span className="text-muted-foreground text-center">×</span>
                                 <span className="font-medium text-foreground truncate min-w-0">{row.label}</span>
                                 <span className="text-right font-mono font-semibold tabular-nums text-foreground shrink-0 pl-1">
-                                  R$ {(row.value * row.count).toFixed(2)}
+                                  {formatBRL(mulPriceByQty(row.value, row.count))}
                                 </span>
                               </li>
                             ))}
@@ -553,7 +557,7 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
                                 <span className="text-muted-foreground text-center">×</span>
                                 <span className="font-medium text-foreground truncate min-w-0">{row.label}</span>
                                 <span className="text-right font-mono font-semibold tabular-nums text-foreground shrink-0 pl-1">
-                                  R$ {(row.value * row.count).toFixed(2)}
+                                  {formatBRL(mulPriceByQty(row.value, row.count))}
                                 </span>
                               </li>
                             ))}
@@ -566,9 +570,9 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
                       <span className="text-muted-foreground">
                         Combinação com <strong className="text-foreground">menos peças</strong> (Real).
                       </span>
-                      {Math.abs(changeSummary.sumReais - changePreview) < 0.02 && (
+                      {toCents(changeSummary.sumReais) === toCents(changePreview) && (
                         <span className="font-mono font-semibold text-success tabular-nums shrink-0">
-                          ✓ R$ {changeSummary.sumReais.toFixed(2)}
+                          ✓ {formatBRL(changeSummary.sumReais)}
                         </span>
                       )}
                     </div>

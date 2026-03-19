@@ -1,3 +1,5 @@
+import { roundBRL } from '@/lib/money';
+
 export type SaleType = 'unit' | 'weight';
 export type PaymentMethod = 'cash' | 'card' | 'pix' | 'credit';
 
@@ -14,7 +16,7 @@ export const PRODUCT_SALE_MARGIN = DEFAULT_MARGIN_PERCENT / 100;
 export function salePriceFromCost(cost: number, marginDecimal: number = DEFAULT_MARGIN_PERCENT / 100): number {
   if (!Number.isFinite(cost) || cost < 0) return 0;
   if (!Number.isFinite(marginDecimal) || marginDecimal < 0) marginDecimal = 0;
-  return +(cost * (1 + marginDecimal)).toFixed(2);
+  return roundBRL(cost * (1 + marginDecimal));
 }
 
 /** Forma de quitação de fiado (pagamentos posteriores à venda). */

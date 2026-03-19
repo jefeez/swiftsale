@@ -1,4 +1,5 @@
 import type { PaymentEntry, PaymentMethod, Sale } from '@/types/pos';
+import { subBRL, sumBRL } from '@/lib/money';
 
 export type FiadoLedgerRow =
   | { kind: 'sale'; date: string; saleId: string; amount: number; label: string }
@@ -33,15 +34,12 @@ export function paymentEntryLabel(p: PaymentEntry): string {
 
 /** Valor colocado em fiado na venda (soma das parcelas com método credit). */
 export function sumCreditFromPayments(payments: PaymentEntry[]): number {
-  return +payments.filter((p) => p.method === 'credit').reduce((s, p) => s + p.amount, 0).toFixed(2);
+  return sumBRL(...payments.filter((p) => p.method === 'credit').map((p) => p.amount));
 }
 
 /** Dinheiro/cartão/PIX recebidos na hora da venda. */
 export function sumImmediatePayments(payments: PaymentEntry[]): number {
-  return +payments
-    .filter((p) => p.method !== 'credit')
-    .reduce((s, p) => s + p.amount, 0)
-    .toFixed(2);
+  return sumBRL(...payments.filter((p) => p.method !== 'credit').map((p) => p.amount));
 }
 
 /** Saldo de fiado em aberto nesta venda (0 se quitado ou sem fiado). */
@@ -49,16 +47,16 @@ export function saleFiadoBalance(sale: Sale): number {
   if (sale.cancelled) return 0;
   const credit = sumCreditFromPayments(sale.payments);
   if (credit <= 0) return 0;
-  const settled = +(sale.creditSettlements ?? []).reduce((s, x) => s + x.amount, 0).toFixed(2);
-  return Math.max(0, +(credit - settled).toFixed(2));
+  const settled = sumBRL(...(sale.creditSettlements ?? []).map((x) => x.amount));
+  return Math.max(0, subBRL(credit, settled));
 }
 
 /** Total em aberto para o cliente (todas as vendas não canceladas). */
 export function customerFiadoBalance(sales: Sale[], customerId: string): number {
-  return +sales
+  const parts = sales
     .filter((s) => !s.cancelled && s.customerId === customerId)
-    .reduce((sum, s) => sum + saleFiadoBalance(s), 0)
-    .toFixed(2);
+    .map((s) => saleFiadoBalance(s));
+  return sumBRL(...parts);
 }
 
 /** Histórico de débitos e pagamentos do cliente (mais recente primeiro). */

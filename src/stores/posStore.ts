@@ -12,6 +12,7 @@ import { sumCreditFromPayments, saleFiadoBalance } from '@/lib/credit';
 import type { Customer } from '@/types/customer';
 import type { StaffMember } from '@/types/staff';
 import { storage } from '@/services/storage';
+import { formatBRL, gtMoney, gteMoney, mulPriceByQty, roundBRL, subBRL, sumBRL } from '@/lib/money';
 
 interface POSState {
   products: Product[];
@@ -115,14 +116,14 @@ export const usePOSStore = create<POSState>((set, get) => ({
       }
       newCart = cart.map(i =>
         i.product.id === product.id
-          ? { ...i, quantity: newQty, subtotal: +(newQty * product.price).toFixed(2) }
+          ? { ...i, quantity: newQty, subtotal: mulPriceByQty(product.price, newQty) }
           : i
       );
     } else {
       if (config.blockSaleWithoutStock && product.stock !== undefined && quantity > product.stock) {
         return `Estoque insuficiente (disponível: ${product.stock})`;
       }
-      newCart = [...cart, { product, quantity, subtotal: +(quantity * product.price).toFixed(2) }];
+      newCart = [...cart, { product, quantity, subtotal: mulPriceByQty(product.price, quantity) }];
     }
     
     storage.setCart(newCart);
@@ -137,7 +138,7 @@ export const usePOSStore = create<POSState>((set, get) => ({
     }
     const newCart = get().cart.map(i =>
       i.product.id === productId
-        ? { ...i, quantity, subtotal: +(quantity * i.product.price).toFixed(2) }
+        ? { ...i, quantity, subtotal: mulPriceByQty(i.product.price, quantity) }
         : i
     );
     storage.setCart(newCart);
@@ -156,7 +157,7 @@ export const usePOSStore = create<POSState>((set, get) => ({
   },
   
   getCartTotal: () => {
-    return +get().cart.reduce((sum, i) => sum + i.subtotal, 0).toFixed(2);
+    return sumBRL(...get().cart.map((i) => i.subtotal));
   },
   
   finalizeSale: (payments, opts) => {
@@ -165,11 +166,11 @@ export const usePOSStore = create<POSState>((set, get) => ({
     if (cart.length === 0) return 'Carrinho vazio';
     
     const total = get().getCartTotal();
-    const totalPaid = payments.reduce((s, p) => s + p.amount, 0);
-    
-    if (totalPaid < total) return 'Pagamento insuficiente';
-    
-    const change = +(totalPaid - total).toFixed(2);
+    const totalPaid = sumBRL(...payments.map((p) => p.amount));
+
+    if (!gteMoney(totalPaid, total)) return 'Pagamento insuficiente';
+
+    const change = subBRL(totalPaid, total);
 
     const creditTotal = sumCreditFromPayments(payments);
     let fiadoCustomerId: string | undefined;
@@ -241,14 +242,14 @@ export const usePOSStore = create<POSState>((set, get) => ({
   },
 
   registerCreditPayment: (saleId, amount, method, note) => {
-    const amt = +Number(amount).toFixed(2);
+    const amt = roundBRL(Number(amount));
     if (!Number.isFinite(amt) || amt <= 0) return 'Valor inválido';
     const sales = get().sales;
     const sale = sales.find((s) => s.id === saleId);
     if (!sale || sale.cancelled) return 'Venda não encontrada';
     const balance = saleFiadoBalance(sale);
     if (balance <= 0) return 'Não há saldo em fiado nesta venda';
-    if (amt > balance + 0.005) return `Valor acima do saldo (máx. R$ ${balance.toFixed(2)})`;
+    if (gtMoney(amt, balance)) return `Valor acima do saldo (máx. ${formatBRL(balance)})`;
     const settlement: CreditSettlement = {
       id: `F${Date.now().toString(36).toUpperCase()}`,
       date: new Date().toISOString(),

@@ -19,6 +19,8 @@ import {
   Boxes,
   Sparkles,
 } from 'lucide-react';
+import { MoneyTextField } from '@/components/ui/MoneyTextField';
+import { formatBRL, formatForMoneyInput, parseMoneyString, roundBRL } from '@/lib/money';
 
 interface Props {
   onBack: () => void;
@@ -26,7 +28,8 @@ interface Props {
 
 type FormState = {
   name: string;
-  costPrice: number;
+  /** Texto digitado no campo de custo (parse com `parseMoneyString`). */
+  costInput: string;
   marginPercent: number;
   saleType: SaleType;
   sku: string;
@@ -36,7 +39,7 @@ type FormState = {
 
 const empty: FormState = {
   name: '',
-  costPrice: 0,
+  costInput: '',
   marginPercent: DEFAULT_MARGIN_PERCENT,
   saleType: 'unit',
   sku: '',
@@ -53,7 +56,9 @@ export function ProductManager({ onBack }: Props) {
   const [search, setSearch] = useState('');
 
   const marginDecimal = Number.isFinite(form.marginPercent) ? form.marginPercent / 100 : 0;
-  const salePreview = salePriceFromCost(form.costPrice, marginDecimal);
+  const parsedCost = parseMoneyString(form.costInput);
+  const costForPreview = parsedCost ?? 0;
+  const salePreview = salePriceFromCost(costForPreview, marginDecimal);
 
   const filtered = products.filter((p) => {
     const q = search.toLowerCase();
@@ -75,7 +80,7 @@ export function ProductManager({ onBack }: Props) {
     const cost = effectiveCostPrice(p);
     setForm({
       name: p.name,
-      costPrice: cost,
+      costInput: formatForMoneyInput(cost),
       marginPercent: effectiveMarginForForm(p),
       saleType: p.saleType,
       sku: p.sku ?? '',
@@ -97,11 +102,12 @@ export function ProductManager({ onBack }: Props) {
     const name = form.name.trim();
     if (!name) return 'Nome é obrigatório';
     if (name.length > 100) return 'Nome deve ter no máximo 100 caracteres';
-    if (!Number.isFinite(form.costPrice) || form.costPrice <= 0) return 'Preço de custo deve ser maior que zero';
-    if (form.costPrice > 99999) return 'Preço de custo inválido';
+    const costVal = parseMoneyString(form.costInput);
+    if (costVal === null || costVal <= 0) return 'Preço de custo deve ser maior que zero';
+    if (costVal > 99999) return 'Preço de custo inválido';
     if (!Number.isFinite(form.marginPercent) || form.marginPercent < 0) return 'Margem inválida';
     if (form.marginPercent > 1000) return 'Margem muito alta (máx. 1000%)';
-    const salePrice = salePriceFromCost(form.costPrice, form.marginPercent / 100);
+    const salePrice = salePriceFromCost(costVal, form.marginPercent / 100);
     if (salePrice > 999999) return 'Preço de venda calculado muito alto';
     if (form.stock !== undefined && form.stock < 0) return 'Estoque não pode ser negativo';
     const skuNorm = form.sku.trim();
@@ -126,13 +132,18 @@ export function ProductManager({ onBack }: Props) {
       return;
     }
 
-    const mp = +form.marginPercent.toFixed(2);
-    const salePrice = salePriceFromCost(form.costPrice, mp / 100);
+    const mp = roundBRL(form.marginPercent);
+    const costSave = parseMoneyString(form.costInput);
+    if (costSave === null || costSave <= 0) {
+      setError('Preço de custo inválido');
+      return;
+    }
+    const salePrice = salePriceFromCost(costSave, mp / 100);
     const data: Product = {
       id: editing?.id || crypto.randomUUID(),
       name: form.name.trim(),
       price: salePrice,
-      costPrice: +form.costPrice.toFixed(2),
+      costPrice: roundBRL(costSave),
       marginPercent: mp,
       saleType: form.saleType as SaleType,
       sku: form.sku.trim() || undefined,
@@ -199,9 +210,9 @@ export function ProductManager({ onBack }: Props) {
             <div className="flex-1 min-w-0">
               <p className="font-semibold truncate">{p.name}</p>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                <span className="font-mono font-semibold text-primary text-sm">R$ {p.price.toFixed(2)}</span>
+                <span className="font-mono font-semibold text-primary text-sm">{formatBRL(p.price)}</span>
                 {p.costPrice !== undefined && p.costPrice > 0 && (
-                  <span className="font-mono">Custo R$ {p.costPrice.toFixed(2)}</span>
+                  <span className="font-mono">Custo {formatBRL(p.costPrice ?? 0)}</span>
                 )}
                 <span className="font-mono text-accent">Margem {displayMargin(p)}</span>
                 <span>{p.saleType === 'weight' ? 'Por peso' : 'Unitário'}</span>
@@ -289,21 +300,14 @@ export function ProductManager({ onBack }: Props) {
                     <label className="text-xs font-semibold text-foreground mb-1.5 block" htmlFor="pm-cost">
                       Preço de custo (R$) <span className="text-destructive">*</span>
                     </label>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-mono">
-                        R$
-                      </span>
-                      <input
-                        id="pm-cost"
-                        type="number"
-                        step="0.01"
-                        min="0.01"
-                        className="pos-input pl-10 font-mono"
-                        placeholder="0,00"
-                        value={form.costPrice || ''}
-                        onChange={(e) => setForm({ ...form, costPrice: parseFloat(e.target.value) || 0 })}
-                      />
-                    </div>
+                    <MoneyTextField
+                      id="pm-cost"
+                      className="w-full py-2.5"
+                      placeholder="0,00"
+                      value={form.costInput}
+                      onValueChange={(costInput) => setForm({ ...form, costInput })}
+                      aria-label="Preço de custo em reais"
+                    />
                   </div>
                   <div>
                     <label className="text-xs font-semibold text-foreground mb-1.5 flex items-center gap-1.5" htmlFor="pm-margin">
@@ -336,11 +340,11 @@ export function ProductManager({ onBack }: Props) {
                     Preço de venda
                   </div>
                   <p className="font-mono text-3xl sm:text-4xl font-extrabold text-primary text-center tabular-nums">
-                    R$ {salePreview.toFixed(2)}
+                    {formatBRL(salePreview)}
                   </p>
                   <p className="text-center text-[11px] text-muted-foreground mt-2 font-mono">
-                    {form.costPrice > 0
-                      ? `${form.costPrice.toFixed(2)} × (1 + ${Number.isFinite(form.marginPercent) ? form.marginPercent : 0}%)`
+                    {parsedCost !== null && parsedCost > 0
+                      ? `${formatForMoneyInput(parsedCost)} × (1 + ${Number.isFinite(form.marginPercent) ? form.marginPercent : 0}%)`
                       : 'Informe o custo para calcular'}
                   </p>
                 </div>

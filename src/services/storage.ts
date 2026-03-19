@@ -3,6 +3,7 @@ import type { Product, Sale, POSConfig, CartItem, PaymentEntry, CreditSettlement
 import { salePriceFromCost, DEFAULT_MARGIN_PERCENT } from '@/types/pos';
 import type { Customer } from '@/types/customer';
 import type { StaffMember } from '@/types/staff';
+import { roundBRL } from '@/lib/money';
 
 const KEYS = {
   products: 'pos_products',
@@ -112,16 +113,17 @@ function defaultFiadoSales(): Sale[] {
   const item = (productId: string, quantity: number, subtotal: number): CartItem => ({
     product: pr(productId),
     quantity,
-    subtotal: +subtotal.toFixed(2),
+    subtotal: roundBRL(subtotal),
   });
 
-  const pay = (entries: PaymentEntry[]): PaymentEntry[] => entries.map((e) => ({ ...e, amount: +e.amount.toFixed(2) }));
+  const pay = (entries: PaymentEntry[]): PaymentEntry[] =>
+    entries.map((e) => ({ ...e, amount: roundBRL(e.amount) }));
 
   const settlements = (saleRef: string, rows: Omit<CreditSettlement, 'id'>[]): CreditSettlement[] =>
     rows.map((r, i) => ({
       ...r,
       id: `${saleRef}-PG${i + 1}`,
-      amount: +r.amount.toFixed(2),
+      amount: roundBRL(r.amount),
     }));
 
   return [

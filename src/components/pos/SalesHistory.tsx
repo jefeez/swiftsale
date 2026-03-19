@@ -1,5 +1,6 @@
 import { usePOSStore } from '@/stores/posStore';
 import { paymentEntryLabel, saleFiadoBalance, sumCreditFromPayments } from '@/lib/credit';
+import { formatBRL } from '@/lib/money';
 import { X, RotateCcw, Receipt, User, Package, CalendarClock } from 'lucide-react';
 
 interface Props {
@@ -77,7 +78,7 @@ export function SalesHistory({ open, onClose }: Props) {
                 <div className="text-right shrink-0">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">Total</p>
                   <p className="font-mono text-lg font-extrabold text-primary tabular-nums">
-                    R$ {sale.total.toFixed(2)}
+                    {formatBRL(sale.total)}
                   </p>
                 </div>
               </div>
@@ -97,7 +98,7 @@ export function SalesHistory({ open, onClose }: Props) {
                       <span className="text-muted-foreground font-medium">× {item.quantity}</span>
                     </span>
                     <span className="font-mono font-semibold text-foreground shrink-0 tabular-nums">
-                      R$ {item.subtotal.toFixed(2)}
+                      {formatBRL(item.subtotal)}
                     </span>
                   </div>
                 ))}
@@ -124,14 +125,14 @@ export function SalesHistory({ open, onClose }: Props) {
                       </span>
                     ))}
                     {sale.change > 0 && (
-                      <span className="text-success font-medium"> (Troco: R$ {sale.change.toFixed(2)})</span>
+                      <span className="text-success font-medium"> (Troco: {formatBRL(sale.change)})</span>
                     )}
                   </p>
                 </div>
                 <div className="flex flex-col items-stretch sm:items-end gap-2 shrink-0">
                   {!sale.cancelled && saleFiadoBalance(sale) > 0 && (
                     <span className="text-[10px] font-bold uppercase text-center sm:text-right bg-destructive/15 text-destructive px-2.5 py-1 rounded-lg border border-destructive/20">
-                      Fiado em aberto: R$ {saleFiadoBalance(sale).toFixed(2)}
+                      Fiado em aberto: {formatBRL(saleFiadoBalance(sale))}
                     </span>
                   )}
                   {!sale.cancelled && (

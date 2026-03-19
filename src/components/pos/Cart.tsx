@@ -1,4 +1,5 @@
 import { usePOSStore } from '@/stores/posStore';
+import { formatBRL } from '@/lib/money';
 import { Trash2, Plus, Minus, ShoppingCart, Sparkles } from 'lucide-react';
 
 export function Cart() {
@@ -53,7 +54,7 @@ export function Cart() {
             <div className="flex-1 min-w-0">
               <p className="font-semibold text-sm leading-snug line-clamp-2">{item.product.name}</p>
               <p className="text-[11px] text-muted-foreground mt-0.5">
-                <span className="font-mono">R$ {item.product.price.toFixed(2)}</span>
+                <span className="font-mono">{formatBRL(item.product.price)}</span>
                 {item.product.saleType === 'weight' ? '/kg' : '/un'}
               </p>
             </div>
@@ -91,7 +92,7 @@ export function Cart() {
             </div>
 
             <div className="text-right min-w-[4.5rem] shrink-0">
-              <p className="font-mono text-sm font-bold text-primary tabular-nums">R$ {item.subtotal.toFixed(2)}</p>
+              <p className="font-mono text-sm font-bold text-primary tabular-nums">{formatBRL(item.subtotal)}</p>
             </div>
 
             <button
@@ -115,7 +116,7 @@ export function Cart() {
           <div className="flex items-end justify-between gap-2 pt-1">
             <span className="text-sm font-semibold text-muted-foreground">A pagar</span>
             <span className="font-mono text-2xl sm:text-3xl font-extrabold text-primary tabular-nums leading-none">
-              R$ {total.toFixed(2)}
+              {formatBRL(total)}
             </span>
           </div>
         </div>

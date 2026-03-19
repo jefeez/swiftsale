@@ -18,16 +18,14 @@ import {
 import { usePOSStore } from '@/stores/posStore';
 import { buildFiadoLedger, customerFiadoBalance, saleFiadoBalance } from '@/lib/credit';
 import type { CreditSettlementMethod } from '@/types/pos';
+import { MoneyTextField } from '@/components/ui/MoneyTextField';
+import { formatBRL, formatForMoneyInput, parseMoneyString } from '@/lib/money';
 
 const SETTLEMENT_METHODS: { value: CreditSettlementMethod; label: string; icon: React.ReactNode }[] = [
   { value: 'cash', label: 'Dinheiro', icon: <Banknote className="w-4 h-4" /> },
   { value: 'card', label: 'Cartão', icon: <CreditCard className="w-4 h-4" /> },
   { value: 'pix', label: 'PIX', icon: <QrCode className="w-4 h-4" /> },
 ];
-
-function formatBRL(n: number) {
-  return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-}
 
 export default function ContasFiadoPage() {
   const {
@@ -128,13 +126,17 @@ export default function ContasFiadoPage() {
       return;
     }
     const s = sales.find((x) => x.id === paySaleId);
-    if (s) setPayAmount(saleFiadoBalance(s).toFixed(2));
+    if (s) setPayAmount(formatForMoneyInput(saleFiadoBalance(s)));
   }, [paySaleId, sales]);
 
   const handleRegisterPayment = (e: FormEvent) => {
     e.preventDefault();
     setPayError('');
-    const amt = parseFloat(payAmount.replace(',', '.'));
+    const amt = parseMoneyString(payAmount);
+    if (amt === null || amt <= 0) {
+      setPayError('Valor inválido');
+      return;
+    }
     const err = registerCreditPayment(paySaleId, amt, payMethod, payNote);
     if (err) {
       setPayError(err);
@@ -301,22 +303,15 @@ export default function ContasFiadoPage() {
                           <label className="text-xs font-semibold text-foreground mb-1.5 block" htmlFor="pay-amt">
                             Valor (R$) <span className="text-destructive">*</span>
                           </label>
-                          <div className="relative">
-                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-mono">
-                              R$
-                            </span>
-                            <input
-                              id="pay-amt"
-                              type="number"
-                              step="0.01"
-                              min="0.01"
-                              className="pos-input pl-10 font-mono text-base"
-                              placeholder="0,00"
-                              value={payAmount}
-                              onChange={(e) => setPayAmount(e.target.value)}
-                              required
-                            />
-                          </div>
+                          <MoneyTextField
+                            id="pay-amt"
+                            className="w-full text-base py-2.5"
+                            placeholder="0,00"
+                            value={payAmount}
+                            onValueChange={setPayAmount}
+                            required
+                            aria-label="Valor do recebimento em reais"
+                          />
                           <p className="text-[11px] text-muted-foreground mt-1.5 leading-snug">
                             Pode ser parcial ou total do saldo da venda selecionada.
                           </p>

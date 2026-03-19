@@ -1,4 +1,5 @@
 import { DEFAULT_MARGIN_PERCENT, salePriceFromCost } from '@/types/pos';
+import { roundBRL } from '@/lib/money';
 import type { Product } from '@/types/pos';
 
 export { DEFAULT_MARGIN_PERCENT, salePriceFromCost };
@@ -10,7 +11,7 @@ export function inferCostFromSalePrice(price: number, marginDecimal: number = DE
   if (!Number.isFinite(price) || price <= 0) return 0;
   const m = 1 + marginDecimal;
   if (m <= 0) return 0;
-  return +(price / m).toFixed(2);
+  return roundBRL(price / m);
 }
 
 /** Margem efetiva do produto (%). */
@@ -24,7 +25,7 @@ export function effectiveMarginForForm(p: Product): number {
   if (p.marginPercent !== undefined && p.marginPercent > 0) return p.marginPercent;
   if (p.costPrice && p.costPrice > 0 && p.price > 0) {
     const m = (p.price / p.costPrice - 1) * 100;
-    if (Number.isFinite(m) && m >= 0) return +m.toFixed(2);
+    if (Number.isFinite(m) && m >= 0) return roundBRL(m);
   }
   return DEFAULT_MARGIN_PERCENT;
 }

@@ -1,5 +1,6 @@
 import type { Sale } from '@/types/pos';
 import { paymentEntryLabel, saleFiadoBalance } from '@/lib/credit';
+import { formatBRL } from '@/lib/money';
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 
@@ -19,12 +20,12 @@ export function SaleReceipt({ sale, onClose }: Props) {
     `Data: ${new Date(sale.date).toLocaleString('pt-BR')}`,
     sale.customerName ? `Cliente: ${sale.customerName}` : '',
     ``,
-    ...sale.items.map(i => `${i.product.name} x${i.quantity} = R$ ${i.subtotal.toFixed(2)}`),
+    ...sale.items.map(i => `${i.product.name} x${i.quantity} = ${formatBRL(i.subtotal)}`),
     ``,
-    `TOTAL: R$ ${sale.total.toFixed(2)}`,
-    ...sale.payments.map(p => `${paymentEntryLabel(p)}: R$ ${p.amount.toFixed(2)}`),
-    sale.change > 0 ? `Troco: R$ ${sale.change.toFixed(2)}` : '',
-    fiadoOpen > 0 ? `Fiado em aberto: R$ ${fiadoOpen.toFixed(2)}` : '',
+    `TOTAL: ${formatBRL(sale.total)}`,
+    ...sale.payments.map(p => `${paymentEntryLabel(p)}: ${formatBRL(p.amount)}`),
+    sale.change > 0 ? `Troco: ${formatBRL(sale.change)}` : '',
+    fiadoOpen > 0 ? `Fiado em aberto: ${formatBRL(fiadoOpen)}` : '',
     `=================`,
   ].filter(Boolean).join('\n');
 

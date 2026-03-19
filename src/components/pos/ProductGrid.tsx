@@ -11,6 +11,7 @@ import {
   Check,
 } from 'lucide-react';
 import type { Product } from '@/types/pos';
+import { formatBRL, mulPriceByQty } from '@/lib/money';
 
 /** Atalhos comuns de peso (kg) para balança. */
 const WEIGHT_PRESETS: { kg: number; label: string }[] = [
@@ -72,7 +73,7 @@ export function ProductGrid() {
   const weightKgParsed = weightModal ? parseWeightInput(weightValue) : NaN;
   const weightSubtotalPreview =
     weightModal && !isNaN(weightKgParsed) && weightKgParsed > 0
-      ? +(weightModal.price * weightKgParsed).toFixed(2)
+      ? mulPriceByQty(weightModal.price, weightKgParsed)
       : null;
 
   const showFeedback = (err: string | null, name: string) => {
@@ -161,7 +162,7 @@ export function ProductGrid() {
                   </span>
                 </div>
                 <span className="font-mono text-base sm:text-lg font-extrabold text-primary tabular-nums">
-                  R$ {product.price.toFixed(2)}
+                  {formatBRL(product.price)}
                   {product.saleType === 'weight' && (
                     <span className="text-xs font-sans font-medium text-muted-foreground">/kg</span>
                   )}
@@ -234,7 +235,7 @@ export function ProductGrid() {
                     <span className="opacity-80">Preço</span> / kg
                   </p>
                   <p className="font-mono text-2xl sm:text-3xl font-extrabold text-primary tabular-nums mt-2 leading-none">
-                    R$ {weightModal.price.toFixed(2)}
+                    {formatBRL(weightModal.price)}
                   </p>
                 </div>
                 <div className="rounded-2xl border border-border bg-muted/30 px-4 py-4 flex flex-col justify-center">
@@ -288,14 +289,14 @@ export function ProductGrid() {
                     Subtotal no carrinho
                   </div>
                   <p className="text-center font-mono text-3xl sm:text-4xl font-extrabold text-accent tabular-nums pt-1">
-                    R$ {weightSubtotalPreview.toFixed(2)}
+                    {formatBRL(weightSubtotalPreview)}
                   </p>
                   <p className="text-center text-[11px] text-muted-foreground mt-2 font-mono tabular-nums">
                     {new Intl.NumberFormat('pt-BR', {
                       minimumFractionDigits: 0,
                       maximumFractionDigits: 3,
                     }).format(weightKgParsed)}{' '}
-                    kg × R$ {weightModal.price.toFixed(2)}
+                    kg × {formatBRL(weightModal.price)}
                   </p>
                 </div>
               )}

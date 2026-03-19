@@ -25,6 +25,7 @@ import { Link } from 'react-router-dom';
 import type { Sale } from '@/types/pos';
 import { useAuthStore } from '@/stores/authStore';
 import { anyStaffHasLoginCredentials } from '@/lib/staffCredentials';
+import { formatBRL } from '@/lib/money';
 
 export default function POSPage() {
   const { loadProducts, loadSales, loadConfig, loadStaff, config, toggleDarkMode, cart, getCartTotal, staff } =
@@ -213,7 +214,7 @@ export default function POSPage() {
                 onClick={() => setPaymentOpen(true)}
                 className="pos-btn-primary w-full py-3.5 sm:py-4 text-base sm:text-lg gap-2 rounded-xl shadow-md"
               >
-                Pagar <span className="font-mono font-extrabold">R$ {total.toFixed(2)}</span>
+                Pagar <span className="font-mono font-extrabold">{formatBRL(total)}</span>
                 <span className="text-sm opacity-90 font-normal hidden sm:inline">(Enter)</span>
               </button>
             </div>

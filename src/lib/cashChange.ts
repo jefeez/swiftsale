@@ -1,3 +1,5 @@
+import { roundBRL, sumBRL, toCents } from '@/lib/money';
+
 /**
  * Troco em Real: decomposição com mínimo de peças.
  *
@@ -50,7 +52,7 @@ const DENOMS_CENTS: { cents: number; kind: 'note' | 'coin'; label: string }[] = 
 export function breakDownChangeBRL(changeReais: number): CashDenomination[] {
   if (!Number.isFinite(changeReais) || changeReais <= 0) return [];
 
-  let cents = Math.round(changeReais * 100);
+  let cents = toCents(changeReais);
   if (cents <= 0) return [];
 
   const out: CashDenomination[] = [];
@@ -87,7 +89,7 @@ export function summarizeChangeBreakdown(rows: CashDenomination[]): ChangeBreakd
     totalPieces: piecesNotes + piecesCoins,
     piecesNotes,
     piecesCoins,
-    sumReais: +sumReais.toFixed(2),
+    sumReais: roundBRL(sumReais),
   };
 }
 
@@ -97,7 +99,7 @@ export function sumCashReceived(
   currentMethod: string,
   draftAmount: number,
 ): number {
-  const fromList = payments.filter((p) => p.method === 'cash').reduce((s, p) => s + p.amount, 0);
+  const fromList = sumBRL(...payments.filter((p) => p.method === 'cash').map((p) => p.amount));
   const draft = currentMethod === 'cash' && draftAmount > 0 ? draftAmount : 0;
-  return +(fromList + draft).toFixed(2);
+  return sumBRL(fromList, draft);
 }

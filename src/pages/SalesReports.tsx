@@ -17,6 +17,7 @@ import {
 import { usePOSStore } from '@/stores/posStore';
 import type { PaymentMethod } from '@/types/pos';
 import { paymentMethodLabel } from '@/lib/credit';
+import { formatBRL } from '@/lib/money';
 
 type DailySales = {
   dateLabel: string;
@@ -32,9 +33,6 @@ type TopProduct = {
   quantity: number;
   gross: number;
 };
-
-const formatCurrency = (value: number) =>
-  value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 export default function SalesReportsPage() {
   const { sales, loadSales, config } = usePOSStore();
@@ -175,7 +173,7 @@ export default function SalesReportsPage() {
             </p>
             <div className="flex items-end justify-between gap-2">
               <p className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-primary">
-                {formatCurrency(grossRevenue)}
+                {formatBRL(grossRevenue)}
               </p>
               <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
                 <DollarSign className="w-5 h-5 text-primary" />
@@ -215,7 +213,7 @@ export default function SalesReportsPage() {
             </p>
             <div className="flex items-end justify-between gap-2">
               <p className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-foreground">
-                {formatCurrency(averageTicket)}
+                {formatBRL(averageTicket)}
               </p>
               <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
                 <Wallet className="w-5 h-5 text-primary" />
@@ -257,9 +255,9 @@ export default function SalesReportsPage() {
                         <td className="py-2.5 px-3 font-medium">{day.dateLabel}</td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums">{day.salesCount}</td>
                         <td className="py-2.5 px-3 text-right font-mono tabular-nums">{day.cancelledCount}</td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums">{formatCurrency(day.grossTotal)}</td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums">{formatBRL(day.grossTotal)}</td>
                         <td className="py-2.5 px-3 text-right font-mono font-semibold text-primary tabular-nums">
-                          {formatCurrency(day.netTotal)}
+                          {formatBRL(day.netTotal)}
                         </td>
                       </tr>
                     ))}
@@ -287,7 +285,7 @@ export default function SalesReportsPage() {
                         {methodIcon(method)}
                         <span className="truncate">{paymentMethodLabel(method)}</span>
                       </span>
-                      <span className="font-mono font-semibold shrink-0 tabular-nums">{formatCurrency(value)}</span>
+                      <span className="font-mono font-semibold shrink-0 tabular-nums">{formatBRL(value)}</span>
                     </div>
                     <div className="h-2 rounded-full bg-muted overflow-hidden">
                       <div
@@ -329,7 +327,7 @@ export default function SalesReportsPage() {
                       Qtd. {product.quantity.toFixed(2)}
                     </p>
                   </div>
-                  <p className="font-mono font-bold text-primary shrink-0 tabular-nums">{formatCurrency(product.gross)}</p>
+                  <p className="font-mono font-bold text-primary shrink-0 tabular-nums">{formatBRL(product.gross)}</p>
                 </div>
               ))}
             </div>
@@ -349,12 +347,12 @@ export default function SalesReportsPage() {
               </div>
               <div className="flex items-center justify-between py-2 border-b border-border/60">
                 <span className="text-sm text-muted-foreground">Valor cancelado</span>
-                <span className="font-mono font-semibold tabular-nums">{formatCurrency(cancelledRevenue)}</span>
+                <span className="font-mono font-semibold tabular-nums">{formatBRL(cancelledRevenue)}</span>
               </div>
               <div className="flex items-center justify-between py-2 border-b border-border/60">
                 <span className="text-sm text-muted-foreground">Faturamento bruto</span>
                 <span className="font-mono font-semibold tabular-nums">
-                  {formatCurrency(grossRevenue + cancelledRevenue)}
+                  {formatBRL(grossRevenue + cancelledRevenue)}
                 </span>
               </div>
               <div className="flex items-center justify-between py-2">
