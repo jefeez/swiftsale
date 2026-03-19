@@ -1,11 +1,15 @@
 // Abstraction layer for persistence - ready for future API replacement
 import type { Product, Sale, POSConfig } from '@/types/pos';
+import type { Customer } from '@/types/customer';
+import type { StaffMember } from '@/types/staff';
 
 const KEYS = {
   products: 'pos_products',
   sales: 'pos_sales',
   config: 'pos_config',
   cart: 'pos_cart',
+  customers: 'pos_customers',
+  staff: 'pos_staff',
 } as const;
 
 function get<T>(key: string, fallback: T): T {
@@ -33,6 +37,12 @@ export const storage = {
 
   getCart: () => get(KEYS.cart, []),
   setCart: (c: any[]) => set(KEYS.cart, c),
+
+  getCustomers: (): Customer[] => get(KEYS.customers, []),
+  setCustomers: (c: Customer[]) => set(KEYS.customers, c),
+
+  getStaff: (): StaffMember[] => get(KEYS.staff, []),
+  setStaff: (s: StaffMember[]) => set(KEYS.staff, s),
 };
 
 function defaultProducts(): Product[] {

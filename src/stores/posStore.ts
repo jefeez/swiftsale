@@ -1,11 +1,15 @@
 import { create } from 'zustand';
 import type { Product, CartItem, Sale, PaymentEntry, POSConfig } from '@/types/pos';
+import type { Customer } from '@/types/customer';
+import type { StaffMember } from '@/types/staff';
 import { storage } from '@/services/storage';
 
 interface POSState {
   products: Product[];
   cart: CartItem[];
   sales: Sale[];
+  customers: Customer[];
+  staff: StaffMember[];
   config: POSConfig;
   
   // Product actions
@@ -25,6 +29,18 @@ interface POSState {
   finalizeSale: (payments: PaymentEntry[]) => Sale | string;
   cancelSale: (saleId: string) => void;
   loadSales: () => void;
+
+  // Customers
+  loadCustomers: () => void;
+  addCustomer: (c: Customer) => void;
+  updateCustomer: (c: Customer) => void;
+  deleteCustomer: (id: string) => void;
+
+  // Staff (usuários / funcionários)
+  loadStaff: () => void;
+  addStaffMember: (s: StaffMember) => void;
+  updateStaffMember: (s: StaffMember) => void;
+  deleteStaffMember: (id: string) => void;
   
   // Config
   toggleDarkMode: () => void;
@@ -36,6 +52,8 @@ export const usePOSStore = create<POSState>((set, get) => ({
   products: [],
   cart: [],
   sales: [],
+  customers: [],
+  staff: [],
   config: { blockSaleWithoutStock: true, darkMode: true },
   
   loadProducts: () => {
@@ -184,6 +202,50 @@ export const usePOSStore = create<POSState>((set, get) => ({
   
   loadSales: () => {
     set({ sales: storage.getSales() });
+  },
+
+  loadCustomers: () => {
+    set({ customers: storage.getCustomers() });
+  },
+
+  addCustomer: (c) => {
+    const customers = [...get().customers, c];
+    storage.setCustomers(customers);
+    set({ customers });
+  },
+
+  updateCustomer: (c) => {
+    const customers = get().customers.map((x) => (x.id === c.id ? c : x));
+    storage.setCustomers(customers);
+    set({ customers });
+  },
+
+  deleteCustomer: (id) => {
+    const customers = get().customers.filter((x) => x.id !== id);
+    storage.setCustomers(customers);
+    set({ customers });
+  },
+
+  loadStaff: () => {
+    set({ staff: storage.getStaff() });
+  },
+
+  addStaffMember: (s) => {
+    const staff = [...get().staff, s];
+    storage.setStaff(staff);
+    set({ staff });
+  },
+
+  updateStaffMember: (s) => {
+    const staff = get().staff.map((x) => (x.id === s.id ? s : x));
+    storage.setStaff(staff);
+    set({ staff });
+  },
+
+  deleteStaffMember: (id) => {
+    const staff = get().staff.filter((x) => x.id !== id);
+    storage.setStaff(staff);
+    set({ staff });
   },
   
   toggleDarkMode: () => {

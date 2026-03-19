@@ -6,7 +6,7 @@ import { PaymentModal } from '@/components/pos/PaymentModal';
 import { SalesHistory } from '@/components/pos/SalesHistory';
 import { SaleReceipt } from '@/components/pos/SaleReceipt';
 import { ProductManager } from '@/components/pos/ProductManager';
-import { Receipt, Moon, Sun, Settings } from 'lucide-react';
+import { Receipt, Moon, Sun, Settings, Users, UserCog } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Sale } from '@/types/pos';
 
@@ -83,6 +83,22 @@ export default function POSPage() {
           >
             <Receipt className="w-4 h-4" />
             <span className="hidden sm:inline">Relatorios</span>
+          </Link>
+          <Link
+            to="/clientes"
+            className="pos-btn-secondary px-3 py-2 text-sm gap-1.5"
+            title="Cadastro de clientes"
+          >
+            <Users className="w-4 h-4" />
+            <span className="hidden sm:inline">Clientes</span>
+          </Link>
+          <Link
+            to="/usuarios"
+            className="pos-btn-secondary px-3 py-2 text-sm gap-1.5"
+            title="Usuarios e funcionarios"
+          >
+            <UserCog className="w-4 h-4" />
+            <span className="hidden sm:inline">Equipe</span>
           </Link>
           <button
             onClick={() => setShowProducts(true)}
