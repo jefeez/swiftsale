@@ -1,0 +1,58 @@
+import type { Sale } from '@/types/pos';
+import { Check, Copy } from 'lucide-react';
+import { useState } from 'react';
+
+interface Props {
+  sale: Sale | null;
+  onClose: () => void;
+}
+
+export function SaleReceipt({ sale, onClose }: Props) {
+  const [copied, setCopied] = useState(false);
+  if (!sale) return null;
+
+  const receiptText = [
+    `===== CUPOM =====`,
+    `Venda: ${sale.id}`,
+    `Data: ${new Date(sale.date).toLocaleString('pt-BR')}`,
+    ``,
+    ...sale.items.map(i => `${i.product.name} x${i.quantity} = R$ ${i.subtotal.toFixed(2)}`),
+    ``,
+    `TOTAL: R$ ${sale.total.toFixed(2)}`,
+    ...sale.payments.map(p => `${p.method}: R$ ${p.amount.toFixed(2)}`),
+    sale.change > 0 ? `Troco: R$ ${sale.change.toFixed(2)}` : '',
+    `=================`,
+  ].join('\n');
+
+  const copyReceipt = () => {
+    navigator.clipboard.writeText(receiptText);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div className="fixed inset-0 bg-foreground/60 flex items-center justify-center z-50 p-4" onClick={onClose}>
+      <div className="pos-card p-6 w-full max-w-sm text-center" onClick={e => e.stopPropagation()}>
+        <div className="w-16 h-16 rounded-full bg-success/20 flex items-center justify-center mx-auto mb-4">
+          <Check className="w-8 h-8 text-success" />
+        </div>
+        <h2 className="text-2xl font-bold mb-1">Venda Finalizada!</h2>
+        <p className="font-mono text-sm text-muted-foreground mb-4">{sale.id}</p>
+
+        <div className="bg-muted rounded-xl p-4 mb-4 text-left font-mono text-sm whitespace-pre-line">
+          {receiptText}
+        </div>
+
+        <div className="flex gap-2">
+          <button onClick={copyReceipt} className="pos-btn-secondary flex-1 py-3 gap-2">
+            <Copy className="w-4 h-4" />
+            {copied ? 'Copiado!' : 'Copiar'}
+          </button>
+          <button onClick={onClose} className="pos-btn-primary flex-1 py-3">
+            Nova Venda
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

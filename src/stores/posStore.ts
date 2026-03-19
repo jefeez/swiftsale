@@ -1,0 +1,207 @@
+import { create } from 'zustand';
+import type { Product, CartItem, Sale, PaymentEntry, POSConfig } from '@/types/pos';
+import { storage } from '@/services/storage';
+
+interface POSState {
+  products: Product[];
+  cart: CartItem[];
+  sales: Sale[];
+  config: POSConfig;
+  
+  // Product actions
+  loadProducts: () => void;
+  addProduct: (p: Product) => void;
+  updateProduct: (p: Product) => void;
+  deleteProduct: (id: string) => void;
+  
+  // Cart actions
+  addToCart: (product: Product, quantity?: number) => string | null;
+  updateCartQuantity: (productId: string, quantity: number) => void;
+  removeFromCart: (productId: string) => void;
+  clearCart: () => void;
+  getCartTotal: () => number;
+  
+  // Sale actions
+  finalizeSale: (payments: PaymentEntry[]) => Sale | string;
+  cancelSale: (saleId: string) => void;
+  loadSales: () => void;
+  
+  // Config
+  toggleDarkMode: () => void;
+  toggleStockBlock: () => void;
+  loadConfig: () => void;
+}
+
+export const usePOSStore = create<POSState>((set, get) => ({
+  products: [],
+  cart: [],
+  sales: [],
+  config: { blockSaleWithoutStock: true, darkMode: true },
+  
+  loadProducts: () => {
+    const products = storage.getProducts();
+    set({ products });
+  },
+  
+  addProduct: (p) => {
+    const products = [...get().products, p];
+    storage.setProducts(products);
+    set({ products });
+  },
+  
+  updateProduct: (p) => {
+    const products = get().products.map(pr => pr.id === p.id ? p : pr);
+    storage.setProducts(products);
+    set({ products });
+  },
+  
+  deleteProduct: (id) => {
+    const products = get().products.filter(p => p.id !== id);
+    storage.setProducts(products);
+    set({ products });
+  },
+  
+  addToCart: (product, quantity = 1) => {
+    const { config, cart } = get();
+    
+    if (config.blockSaleWithoutStock && product.stock !== undefined && product.stock <= 0) {
+      return 'Produto sem estoque';
+    }
+    
+    const existing = cart.find(i => i.product.id === product.id);
+    let newCart: CartItem[];
+    
+    if (existing) {
+      const newQty = existing.quantity + quantity;
+      if (config.blockSaleWithoutStock && product.stock !== undefined && newQty > product.stock) {
+        return `Estoque insuficiente (disponível: ${product.stock})`;
+      }
+      newCart = cart.map(i =>
+        i.product.id === product.id
+          ? { ...i, quantity: newQty, subtotal: +(newQty * product.price).toFixed(2) }
+          : i
+      );
+    } else {
+      if (config.blockSaleWithoutStock && product.stock !== undefined && quantity > product.stock) {
+        return `Estoque insuficiente (disponível: ${product.stock})`;
+      }
+      newCart = [...cart, { product, quantity, subtotal: +(quantity * product.price).toFixed(2) }];
+    }
+    
+    storage.setCart(newCart);
+    set({ cart: newCart });
+    return null;
+  },
+  
+  updateCartQuantity: (productId, quantity) => {
+    if (quantity <= 0) {
+      get().removeFromCart(productId);
+      return;
+    }
+    const newCart = get().cart.map(i =>
+      i.product.id === productId
+        ? { ...i, quantity, subtotal: +(quantity * i.product.price).toFixed(2) }
+        : i
+    );
+    storage.setCart(newCart);
+    set({ cart: newCart });
+  },
+  
+  removeFromCart: (productId) => {
+    const newCart = get().cart.filter(i => i.product.id !== productId);
+    storage.setCart(newCart);
+    set({ cart: newCart });
+  },
+  
+  clearCart: () => {
+    storage.setCart([]);
+    set({ cart: [] });
+  },
+  
+  getCartTotal: () => {
+    return +get().cart.reduce((sum, i) => sum + i.subtotal, 0).toFixed(2);
+  },
+  
+  finalizeSale: (payments) => {
+    const { cart, sales, products } = get();
+    
+    if (cart.length === 0) return 'Carrinho vazio';
+    
+    const total = get().getCartTotal();
+    const totalPaid = payments.reduce((s, p) => s + p.amount, 0);
+    
+    if (totalPaid < total) return 'Pagamento insuficiente';
+    
+    const change = +(totalPaid - total).toFixed(2);
+    
+    const sale: Sale = {
+      id: `V${Date.now().toString(36).toUpperCase()}`,
+      items: [...cart],
+      total,
+      payments,
+      change,
+      date: new Date().toISOString(),
+      cancelled: false,
+    };
+    
+    // Reduce stock
+    const updatedProducts = products.map(p => {
+      const cartItem = cart.find(i => i.product.id === p.id);
+      if (cartItem && p.stock !== undefined) {
+        return { ...p, stock: Math.max(0, p.stock - cartItem.quantity) };
+      }
+      return p;
+    });
+    
+    const newSales = [sale, ...sales];
+    storage.setSales(newSales);
+    storage.setProducts(updatedProducts);
+    storage.setCart([]);
+    
+    set({ sales: newSales, products: updatedProducts, cart: [] });
+    return sale;
+  },
+  
+  cancelSale: (saleId) => {
+    const { sales, products } = get();
+    const sale = sales.find(s => s.id === saleId);
+    if (!sale || sale.cancelled) return;
+    
+    // Revert stock
+    const updatedProducts = products.map(p => {
+      const item = sale.items.find(i => i.product.id === p.id);
+      if (item && p.stock !== undefined) {
+        return { ...p, stock: p.stock + item.quantity };
+      }
+      return p;
+    });
+    
+    const newSales = sales.map(s => s.id === saleId ? { ...s, cancelled: true } : s);
+    storage.setSales(newSales);
+    storage.setProducts(updatedProducts);
+    set({ sales: newSales, products: updatedProducts });
+  },
+  
+  loadSales: () => {
+    set({ sales: storage.getSales() });
+  },
+  
+  toggleDarkMode: () => {
+    const config = { ...get().config, darkMode: !get().config.darkMode };
+    storage.setConfig(config);
+    set({ config });
+  },
+  
+  toggleStockBlock: () => {
+    const config = { ...get().config, blockSaleWithoutStock: !get().config.blockSaleWithoutStock };
+    storage.setConfig(config);
+    set({ config });
+  },
+  
+  loadConfig: () => {
+    const config = storage.getConfig();
+    set({ config });
+    const cart = storage.getCart();
+    set({ cart });
+  },
+}));
