@@ -10,6 +10,10 @@ import {
   CreditCard,
   Banknote,
   QrCode,
+  Receipt,
+  FileText,
+  CircleDollarSign,
+  Sparkles,
 } from 'lucide-react';
 import { usePOSStore } from '@/stores/posStore';
 import { buildFiadoLedger, customerFiadoBalance, saleFiadoBalance } from '@/lib/credit';
@@ -96,6 +100,12 @@ export default function ContasFiadoPage() {
     : '';
 
   const totalSelected = selectedId ? customerFiadoBalance(sales, selectedId) : 0;
+
+  const selectedSaleBalance = useMemo(() => {
+    if (!paySaleId) return 0;
+    const s = sales.find((x) => x.id === paySaleId);
+    return s ? saleFiadoBalance(s) : 0;
+  }, [paySaleId, sales]);
 
   useEffect(() => {
     if (!selectedId) {
@@ -207,103 +217,177 @@ export default function ContasFiadoPage() {
               Selecione um cliente à esquerda para ver vendas em aberto, histórico e registrar pagamentos.
             </div>
           ) : (
-            <div className="max-w-2xl mx-auto space-y-6">
-              <div className="pos-card p-4">
-                <h2 className="font-bold text-lg">{selectedName}</h2>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Total em aberto:{' '}
-                  <span className="font-mono font-extrabold text-destructive text-lg">{formatBRL(totalSelected)}</span>
-                </p>
+            <div className="max-w-2xl mx-auto space-y-6 pb-6">
+              <div className="pos-card overflow-hidden border-border/80 shadow-sm">
+                <div className="flex items-center gap-3 px-5 py-4 border-b bg-muted/30">
+                  <div className="w-11 h-11 rounded-xl bg-primary flex items-center justify-center shrink-0 shadow-sm">
+                    <UserCircle2 className="w-5 h-5 text-primary-foreground" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="font-bold text-lg leading-tight truncate">{selectedName}</h2>
+                    <p className="text-xs text-muted-foreground mt-0.5">Resumo do fiado deste cliente</p>
+                  </div>
+                </div>
+                <div className="px-5 py-4">
+                  <div className="relative rounded-xl border-2 border-destructive/25 bg-destructive/5 px-4 py-4">
+                    <div className="absolute -top-2.5 left-3 px-2 bg-card text-[10px] font-bold uppercase tracking-wide text-destructive flex items-center gap-1">
+                      <Wallet className="w-3 h-3" />
+                      Total em aberto
+                    </div>
+                    <p className="font-mono text-2xl sm:text-3xl font-extrabold text-destructive text-center tabular-nums pt-1">
+                      {formatBRL(totalSelected)}
+                    </p>
+                  </div>
+                </div>
               </div>
 
-              <section className="pos-card p-5">
-                <h3 className="font-bold flex items-center gap-2 mb-3">
-                  <Wallet className="w-5 h-5 text-primary" />
-                  Registrar pagamento
-                </h3>
+              <section className="pos-card overflow-hidden border-border/80 shadow-sm flex flex-col">
+                <div className="shrink-0 flex items-center gap-3 px-5 pt-5 pb-4 border-b bg-muted/30">
+                  <div className="w-11 h-11 rounded-xl bg-primary flex items-center justify-center shrink-0 shadow-sm">
+                    <CircleDollarSign className="w-5 h-5 text-primary-foreground" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-lg font-bold leading-tight">Registro de pagamentos</h3>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Quite parcial ou totalmente o saldo da venda selecionada
+                    </p>
+                  </div>
+                </div>
+
                 {openSales.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Nenhuma venda com saldo de fiado.</p>
+                  <div className="px-5 py-8 text-center">
+                    <p className="text-sm text-muted-foreground">Nenhuma venda com saldo de fiado.</p>
+                  </div>
                 ) : (
-                  <form onSubmit={handleRegisterPayment} className="space-y-3">
-                    <div>
-                      <label className="text-sm font-medium mb-1 block" htmlFor="pay-sale">
-                        Venda *
-                      </label>
-                      <select
-                        id="pay-sale"
-                        className="pos-input"
-                        value={paySaleId}
-                        onChange={(e) => setPaySaleId(e.target.value)}
-                        required
-                      >
-                        {openSales.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.id} — {new Date(s.date).toLocaleDateString('pt-BR')} — em aberto{' '}
-                            {formatBRL(saleFiadoBalance(s))}
-                          </option>
-                        ))}
-                      </select>
+                  <form onSubmit={handleRegisterPayment} className="flex flex-col">
+                    <div className="flex-1 px-5 py-4 space-y-5">
+                      <section>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
+                          <Receipt className="w-3.5 h-3.5" />
+                          Venda
+                        </p>
+                        <label className="sr-only" htmlFor="pay-sale">
+                          Selecionar venda com saldo
+                        </label>
+                        <select
+                          id="pay-sale"
+                          className="pos-input font-mono text-sm"
+                          value={paySaleId}
+                          onChange={(e) => setPaySaleId(e.target.value)}
+                          required
+                        >
+                          {openSales.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.id} — {new Date(s.date).toLocaleDateString('pt-BR')} — aberto{' '}
+                              {formatBRL(saleFiadoBalance(s))}
+                            </option>
+                          ))}
+                        </select>
+                        {paySaleId && (
+                          <p className="text-[11px] text-muted-foreground mt-2 flex items-center gap-1.5">
+                            <Sparkles className="w-3 h-3 text-primary shrink-0" />
+                            Saldo desta venda:{' '}
+                            <span className="font-mono font-semibold text-foreground">{formatBRL(selectedSaleBalance)}</span>
+                          </p>
+                        )}
+                      </section>
+
+                      <section className="rounded-xl border border-border bg-muted/20 p-4 space-y-4">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                          <Wallet className="w-3.5 h-3.5" />
+                          Valor do recebimento
+                        </p>
+                        <div>
+                          <label className="text-xs font-semibold text-foreground mb-1.5 block" htmlFor="pay-amt">
+                            Valor (R$) <span className="text-destructive">*</span>
+                          </label>
+                          <div className="relative">
+                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground font-mono">
+                              R$
+                            </span>
+                            <input
+                              id="pay-amt"
+                              type="number"
+                              step="0.01"
+                              min="0.01"
+                              className="pos-input pl-10 font-mono text-base"
+                              placeholder="0,00"
+                              value={payAmount}
+                              onChange={(e) => setPayAmount(e.target.value)}
+                              required
+                            />
+                          </div>
+                          <p className="text-[11px] text-muted-foreground mt-1.5 leading-snug">
+                            Pode ser parcial ou total do saldo da venda selecionada.
+                          </p>
+                        </div>
+                      </section>
+
+                      <section>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
+                          <CreditCard className="w-3.5 h-3.5" />
+                          Forma de recebimento
+                        </p>
+                        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                          {SETTLEMENT_METHODS.map((m) => (
+                            <button
+                              key={m.value}
+                              type="button"
+                              onClick={() => setPayMethod(m.value)}
+                              className={`flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 py-3 px-2 text-xs font-semibold transition-all ${
+                                payMethod === m.value
+                                  ? 'border-primary bg-primary/10 text-primary shadow-sm ring-0'
+                                  : 'border-border/70 bg-card text-foreground hover:bg-muted/50 hover:border-border'
+                              }`}
+                            >
+                              <span className={payMethod === m.value ? 'text-primary' : 'text-muted-foreground'}>
+                                {m.icon}
+                              </span>
+                              {m.label}
+                            </button>
+                          ))}
+                        </div>
+                      </section>
+
+                      <section>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2 flex items-center gap-1.5">
+                          <FileText className="w-3.5 h-3.5" />
+                          Observação
+                        </p>
+                        <label className="sr-only" htmlFor="pay-note">
+                          Observação do pagamento
+                        </label>
+                        <input
+                          id="pay-note"
+                          className="pos-input text-sm"
+                          placeholder="Recibo, referência PIX, parcelas… (opcional)"
+                          maxLength={200}
+                          value={payNote}
+                          onChange={(e) => setPayNote(e.target.value)}
+                        />
+                        <p className="text-[11px] text-muted-foreground mt-1.5 text-right">{payNote.length}/200</p>
+                      </section>
+
+                      {payError && (
+                        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5">
+                          <p className="text-destructive text-sm font-semibold text-center">{payError}</p>
+                        </div>
+                      )}
                     </div>
-                    <div>
-                      <label className="text-sm font-medium mb-1 block" htmlFor="pay-amt">
-                        Valor *
-                      </label>
-                      <input
-                        id="pay-amt"
-                        type="number"
-                        step="0.01"
-                        min="0.01"
-                        className="pos-input"
-                        value={payAmount}
-                        onChange={(e) => setPayAmount(e.target.value)}
-                        required
-                      />
-                      <p className="text-xs text-muted-foreground mt-1">Pode ser parcial ou total do saldo da venda.</p>
+
+                    <div className="shrink-0 px-5 py-4 border-t bg-muted/20">
+                      <button type="submit" className="pos-btn-primary w-full py-3.5 text-base gap-2">
+                        <CircleDollarSign className="w-5 h-5" />
+                        Confirmar recebimento
+                      </button>
                     </div>
-                    <div>
-                      <span className="text-sm font-medium mb-2 block">Forma de recebimento</span>
-                      <div className="grid grid-cols-3 gap-2">
-                        {SETTLEMENT_METHODS.map((m) => (
-                          <button
-                            key={m.value}
-                            type="button"
-                            onClick={() => setPayMethod(m.value)}
-                            className={`pos-btn flex-col gap-1 py-2 text-xs ${
-                              payMethod === m.value
-                                ? 'bg-primary text-primary-foreground ring-2 ring-primary'
-                                : 'bg-secondary text-secondary-foreground'
-                            }`}
-                          >
-                            {m.icon}
-                            {m.label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium mb-1 block" htmlFor="pay-note">
-                        Observação
-                      </label>
-                      <input
-                        id="pay-note"
-                        className="pos-input"
-                        placeholder="Opcional"
-                        maxLength={200}
-                        value={payNote}
-                        onChange={(e) => setPayNote(e.target.value)}
-                      />
-                    </div>
-                    {payError && <p className="text-destructive text-sm font-semibold">{payError}</p>}
-                    <button type="submit" className="pos-btn-primary w-full py-3">
-                      Confirmar recebimento
-                    </button>
                   </form>
                 )}
               </section>
 
-              <section className="pos-card p-5">
-                <h3 className="font-bold flex items-center gap-2 mb-3">
-                  <History className="w-5 h-5 text-primary" />
+              <section className="pos-card overflow-hidden border-border/80 shadow-sm p-5">
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-4 flex items-center gap-1.5">
+                  <History className="w-3.5 h-3.5" />
                   Histórico de débitos e pagamentos
                 </h3>
                 {ledger.length === 0 ? (
@@ -345,8 +429,11 @@ export default function ContasFiadoPage() {
                 )}
               </section>
 
-              <section className="pos-card p-5">
-                <h3 className="font-bold mb-3">Vendas com saldo</h3>
+              <section className="pos-card overflow-hidden border-border/80 shadow-sm p-5">
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-4 flex items-center gap-1.5">
+                  <Receipt className="w-3.5 h-3.5" />
+                  Vendas com saldo
+                </h3>
                 {openSales.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Tudo quitado.</p>
                 ) : (
