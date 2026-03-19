@@ -11,9 +11,9 @@ function digitsOnly(str: string): string {
   return str.replace(/\D/g, '');
 }
 
-/** Texto único para busca (nome, e-mail, telefone, documento, observações). */
+/** Texto único para busca (nome, apelido, e-mail, telefone, documento, observações). */
 export function customerSearchBlob(c: Customer): string {
-  return [c.name, c.email, c.phone, c.document, c.notes].filter(Boolean).join(' ');
+  return [c.name, c.nickname, c.email, c.phone, c.document, c.notes].filter(Boolean).join(' ');
 }
 
 /**

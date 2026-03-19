@@ -53,6 +53,7 @@ function defaultCustomers(): Customer[] {
     {
       id: 'cust-demo-maria',
       name: 'Maria Silva',
+      nickname: 'Mari',
       phone: '(11) 98765-4321',
       email: 'maria.silva@email.com',
       document: '123.456.789-00',

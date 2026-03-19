@@ -163,7 +163,7 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
               Cliente (obrigatório com fiado) *
             </label>
             <p className="text-xs text-muted-foreground -mt-1 mb-1">
-              Busca inteligente: nome, telefone, e-mail ou CPF — ignora acentos e maiúsculas.
+              Busca inteligente: nome, apelido, telefone, e-mail ou CPF — ignora acentos e maiúsculas.
             </p>
 
             {selectedCustomer && (
@@ -172,7 +172,12 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
                   <UserCircle2 className="w-5 h-5 text-primary" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="font-semibold truncate">{selectedCustomer.name}</p>
+                  <p className="font-semibold truncate">
+                    {selectedCustomer.name}
+                    {selectedCustomer.nickname && (
+                      <span className="font-normal text-muted-foreground"> · {selectedCustomer.nickname}</span>
+                    )}
+                  </p>
                   <p className="text-xs text-muted-foreground truncate">
                     {[selectedCustomer.phone, selectedCustomer.email].filter(Boolean).join(' · ') || '—'}
                   </p>
@@ -235,7 +240,12 @@ export function PaymentModal({ open, onClose, onSuccess }: Props) {
                             setError('');
                           }}
                         >
-                          <span className="font-medium text-sm block">{c.name}</span>
+                          <span className="font-medium text-sm block">
+                            {c.name}
+                            {c.nickname && (
+                              <span className="font-normal text-muted-foreground"> · {c.nickname}</span>
+                            )}
+                          </span>
                           <span className="text-xs text-muted-foreground line-clamp-1">
                             {[c.phone, c.email, c.document].filter(Boolean).join(' · ') || 'Sem contato'}
                           </span>
