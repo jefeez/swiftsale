@@ -9,4 +9,11 @@ export interface StaffMember {
   active: boolean;
   notes?: string;
   createdAt: string;
+  /**
+   * Identificador único para login (e-mail ou nome de usuário, sem espaços).
+   * Opcional: sem `loginId` + `passwordHash` o membro não acessa o sistema.
+   */
+  loginId?: string;
+  /** SHA-256 (hex) da senha com salt interno — nunca armazenar senha em texto puro. */
+  passwordHash?: string;
 }

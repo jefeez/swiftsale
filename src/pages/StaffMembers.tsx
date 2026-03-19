@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
   Briefcase,
+  KeyRound,
   Mail,
   Pencil,
   Phone,
@@ -15,6 +16,8 @@ import {
 } from 'lucide-react';
 import { usePOSStore } from '@/stores/posStore';
 import type { StaffMember } from '@/types/staff';
+import { hashPassword } from '@/lib/authPassword';
+import { staffMemberCanLogin } from '@/lib/staffCredentials';
 
 /** Valores do select; `outro` usa o texto em `roleCustom`. */
 const STAFF_FUNCTION_OPTIONS = [
@@ -41,6 +44,9 @@ type FormState = {
   phone: string;
   notes: string;
   active: boolean;
+  loginId: string;
+  password: string;
+  passwordConfirm: string;
 };
 
 const emptyForm: FormState = {
@@ -51,6 +57,9 @@ const emptyForm: FormState = {
   phone: '',
   notes: '',
   active: true,
+  loginId: '',
+  password: '',
+  passwordConfirm: '',
 };
 
 function roleToFormFields(role: string | undefined): Pick<FormState, 'roleKey' | 'roleCustom'> {
@@ -134,6 +143,9 @@ export default function StaffMembersPage() {
       phone: s.phone ?? '',
       notes: s.notes ?? '',
       active: s.active,
+      loginId: s.loginId ?? '',
+      password: '',
+      passwordConfirm: '',
     });
     setEditing(s);
     setCreating(true);
@@ -159,14 +171,51 @@ export default function StaffMembersPage() {
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'E-mail inválido';
     if (form.phone.length > 30) return 'Telefone muito longo';
     if (form.notes.length > 500) return 'Observações muito longas';
+
+    const lid = form.loginId.trim().toLowerCase().replace(/\s+/g, '');
+    const pw = form.password.trim();
+    const pw2 = form.passwordConfirm.trim();
+    if (lid) {
+      if (lid.length < 3) return 'Usuário de login: mínimo 3 caracteres (sem espaços)';
+      if (!/^[a-z0-9._@+-]+$/i.test(lid)) {
+        return 'Usuário: use apenas letras, números e . _ @ + -';
+      }
+      const taken = staff.some((s) => s.id !== editing?.id && s.loginId?.trim().toLowerCase() === lid);
+      if (taken) return 'Este usuário de login já está em uso';
+      if (pw) {
+        if (pw.length < 4) return 'Senha: mínimo 4 caracteres';
+        if (pw !== pw2) return 'Senhas não conferem';
+      } else if (!editing?.passwordHash) {
+        return 'Defina uma senha para ativar o login deste usuário';
+      }
+    } else if (pw || pw2) {
+      return 'Informe o usuário de login ou deixe senha em branco';
+    }
     return null;
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const err = validate();
     if (err) {
       setError(err);
       return;
+    }
+
+    const lid = form.loginId.trim().toLowerCase().replace(/\s+/g, '');
+    const pw = form.password.trim();
+
+    let passwordHash: string | undefined;
+    let loginIdOut: string | undefined;
+    if (lid) {
+      loginIdOut = lid;
+      if (pw) {
+        passwordHash = await hashPassword(pw);
+      } else {
+        passwordHash = editing?.passwordHash;
+      }
+    } else {
+      loginIdOut = undefined;
+      passwordHash = undefined;
     }
 
     const now = new Date().toISOString();
@@ -179,6 +228,8 @@ export default function StaffMembersPage() {
       notes: form.notes.trim() || undefined,
       active: form.active,
       createdAt: editing?.createdAt ?? now,
+      loginId: loginIdOut,
+      passwordHash,
     };
 
     if (editing) {
@@ -262,6 +313,11 @@ export default function StaffMembersPage() {
                 >
                   {s.active ? 'Ativo' : 'Inativo'}
                 </span>
+                {staffMemberCanLogin(s) && (
+                  <span className="text-[10px] font-bold uppercase tracking-wide px-2 py-0.5 rounded bg-success/15 text-success">
+                    Login
+                  </span>
+                )}
               </div>
               {s.role && (
                 <p className="text-sm text-muted-foreground mt-0.5 flex items-center gap-1.5">
@@ -404,6 +460,62 @@ export default function StaffMembersPage() {
                 />
                 <span className="text-sm font-medium">Cadastro ativo</span>
               </label>
+
+              <div className="rounded-xl border border-border bg-muted/20 p-4 space-y-3">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                  <KeyRound className="w-3.5 h-3.5 text-primary" />
+                  Acesso ao sistema
+                </p>
+                <p className="text-xs text-muted-foreground -mt-1">
+                  Opcional: sem usuário e senha, a pessoa não entra no PDV (após existir ao menos um login ativo, o sistema
+                  exige autenticação).
+                </p>
+                <div>
+                  <label className="text-sm font-medium mb-1 block" htmlFor="staff-login">
+                    Usuário (login)
+                  </label>
+                  <input
+                    id="staff-login"
+                    className="pos-input font-mono text-sm"
+                    placeholder="ex.: maria ou email@loja.com"
+                    autoComplete="off"
+                    maxLength={80}
+                    value={form.loginId}
+                    onChange={(e) => setForm({ ...form, loginId: e.target.value })}
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-sm font-medium mb-1 block" htmlFor="staff-pw">
+                      {editing ? 'Nova senha' : 'Senha'}
+                    </label>
+                    <input
+                      id="staff-pw"
+                      type="password"
+                      className="pos-input"
+                      placeholder={editing ? 'Deixe em branco para manter' : 'Mín. 4 caracteres'}
+                      autoComplete="new-password"
+                      value={form.password}
+                      onChange={(e) => setForm({ ...form, password: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium mb-1 block" htmlFor="staff-pw2">
+                      Confirmar senha
+                    </label>
+                    <input
+                      id="staff-pw2"
+                      type="password"
+                      className="pos-input"
+                      placeholder="Repita a senha"
+                      autoComplete="new-password"
+                      value={form.passwordConfirm}
+                      onChange={(e) => setForm({ ...form, passwordConfirm: e.target.value })}
+                    />
+                  </div>
+                </div>
+              </div>
+
               <div>
                 <label className="text-sm font-medium mb-1 block" htmlFor="staff-notes">
                   Observações
@@ -425,7 +537,13 @@ export default function StaffMembersPage() {
               <button type="button" onClick={closeForm} className="pos-btn-secondary flex-1 py-3">
                 Cancelar
               </button>
-              <button type="button" onClick={handleSave} className="pos-btn-primary flex-1 py-3 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  void handleSave();
+                }}
+                className="pos-btn-primary flex-1 py-3 gap-2"
+              >
                 <Save className="w-4 h-4" />
                 {editing ? 'Salvar' : 'Criar'}
               </button>

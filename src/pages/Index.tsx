@@ -17,12 +17,20 @@ import {
   BarChart3,
   Package,
   Keyboard,
+  LogOut,
+  User,
+  ShieldAlert,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Sale } from '@/types/pos';
+import { useAuthStore } from '@/stores/authStore';
+import { anyStaffHasLoginCredentials } from '@/lib/staffCredentials';
 
 export default function POSPage() {
-  const { loadProducts, loadSales, loadConfig, config, toggleDarkMode, cart, getCartTotal } = usePOSStore();
+  const { loadProducts, loadSales, loadConfig, loadStaff, config, toggleDarkMode, cart, getCartTotal, staff } =
+    usePOSStore();
+  const sessionUser = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [lastSale, setLastSale] = useState<Sale | null>(null);
@@ -32,6 +40,7 @@ export default function POSPage() {
     loadConfig();
     loadProducts();
     loadSales();
+    loadStaff();
   }, []);
 
   useEffect(() => {
@@ -73,8 +82,19 @@ export default function POSPage() {
 
   const total = getCartTotal();
 
+  const needAuth = anyStaffHasLoginCredentials(staff);
+
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-background">
+      {!needAuth && (
+        <div className="shrink-0 bg-amber-500/15 border-b border-amber-500/30 px-4 py-2 text-center text-xs sm:text-sm text-amber-950 dark:text-amber-100 flex items-center justify-center gap-2">
+          <ShieldAlert className="w-4 h-4 shrink-0" />
+          <span>
+            <strong>PDV aberto:</strong> ninguém tem login cadastrado. Em <strong>Equipe</strong>, defina usuário e senha
+            para passar a exigir entrada no sistema.
+          </span>
+        </div>
+      )}
       <header className="shrink-0 bg-card/95 backdrop-blur-sm border-b border-border/80 shadow-sm px-4 py-3 sm:px-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3 min-w-0">
@@ -92,6 +112,28 @@ export default function POSPage() {
             className="flex flex-wrap items-center gap-1.5 sm:gap-2 justify-start sm:justify-end"
             aria-label="Menu principal"
           >
+            {needAuth && sessionUser && (
+              <div className="flex items-center gap-2 mr-1 px-2 py-1 rounded-lg bg-muted/60 border border-border/60 max-w-[200px] sm:max-w-xs">
+                <User className="w-4 h-4 shrink-0 text-primary" />
+                <div className="min-w-0 text-left">
+                  <p className="text-xs font-semibold truncate leading-tight">{sessionUser.name}</p>
+                  {sessionUser.role && (
+                    <p className="text-[10px] text-muted-foreground truncate">{sessionUser.role}</p>
+                  )}
+                </div>
+              </div>
+            )}
+            {needAuth && sessionUser && (
+              <button
+                type="button"
+                onClick={() => logout()}
+                className="pos-btn-secondary px-2.5 sm:px-3 py-2 text-xs sm:text-sm gap-1.5 rounded-lg"
+                title="Sair"
+              >
+                <LogOut className="w-4 h-4 shrink-0" />
+                <span className="hidden sm:inline">Sair</span>
+              </button>
+            )}
             <Link
               to="/relatorios"
               className="pos-btn-secondary px-2.5 sm:px-3 py-2 text-xs sm:text-sm gap-1.5 rounded-lg"
