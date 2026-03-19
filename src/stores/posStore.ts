@@ -1,5 +1,14 @@
 import { create } from 'zustand';
-import type { Product, CartItem, Sale, PaymentEntry, POSConfig } from '@/types/pos';
+import type {
+  Product,
+  CartItem,
+  Sale,
+  PaymentEntry,
+  POSConfig,
+  CreditSettlement,
+  CreditSettlementMethod,
+} from '@/types/pos';
+import { sumCreditFromPayments, saleFiadoBalance } from '@/lib/credit';
 import type { Customer } from '@/types/customer';
 import type { StaffMember } from '@/types/staff';
 import { storage } from '@/services/storage';
@@ -26,9 +35,19 @@ interface POSState {
   getCartTotal: () => number;
   
   // Sale actions
-  finalizeSale: (payments: PaymentEntry[]) => Sale | string;
+  finalizeSale: (
+    payments: PaymentEntry[],
+    opts?: { customerId?: string; customerName?: string },
+  ) => Sale | string;
   cancelSale: (saleId: string) => void;
   loadSales: () => void;
+  /** Registra pagamento parcial ou total contra o fiado de uma venda. */
+  registerCreditPayment: (
+    saleId: string,
+    amount: number,
+    method: CreditSettlementMethod,
+    note?: string,
+  ) => string | null;
 
   // Customers
   loadCustomers: () => void;
@@ -140,7 +159,7 @@ export const usePOSStore = create<POSState>((set, get) => ({
     return +get().cart.reduce((sum, i) => sum + i.subtotal, 0).toFixed(2);
   },
   
-  finalizeSale: (payments) => {
+  finalizeSale: (payments, opts) => {
     const { cart, sales, products } = get();
     
     if (cart.length === 0) return 'Carrinho vazio';
@@ -151,7 +170,17 @@ export const usePOSStore = create<POSState>((set, get) => ({
     if (totalPaid < total) return 'Pagamento insuficiente';
     
     const change = +(totalPaid - total).toFixed(2);
-    
+
+    const creditTotal = sumCreditFromPayments(payments);
+    let fiadoCustomerId: string | undefined;
+    let fiadoCustomerName: string | undefined;
+    if (creditTotal > 0) {
+      const cid = opts?.customerId?.trim();
+      if (!cid) return 'Selecione o cliente para vendas com fiado';
+      fiadoCustomerId = cid;
+      fiadoCustomerName = opts?.customerName?.trim() || undefined;
+    }
+
     const sale: Sale = {
       id: `V${Date.now().toString(36).toUpperCase()}`,
       items: [...cart],
@@ -160,6 +189,13 @@ export const usePOSStore = create<POSState>((set, get) => ({
       change,
       date: new Date().toISOString(),
       cancelled: false,
+      ...(creditTotal > 0
+        ? {
+            customerId: fiadoCustomerId,
+            customerName: fiadoCustomerName,
+            creditSettlements: [] as CreditSettlement[],
+          }
+        : {}),
     };
     
     // Reduce stock
@@ -202,6 +238,29 @@ export const usePOSStore = create<POSState>((set, get) => ({
   
   loadSales: () => {
     set({ sales: storage.getSales() });
+  },
+
+  registerCreditPayment: (saleId, amount, method, note) => {
+    const amt = +Number(amount).toFixed(2);
+    if (!Number.isFinite(amt) || amt <= 0) return 'Valor inválido';
+    const sales = get().sales;
+    const sale = sales.find((s) => s.id === saleId);
+    if (!sale || sale.cancelled) return 'Venda não encontrada';
+    const balance = saleFiadoBalance(sale);
+    if (balance <= 0) return 'Não há saldo em fiado nesta venda';
+    if (amt > balance + 0.005) return `Valor acima do saldo (máx. R$ ${balance.toFixed(2)})`;
+    const settlement: CreditSettlement = {
+      id: `F${Date.now().toString(36).toUpperCase()}`,
+      date: new Date().toISOString(),
+      amount: amt,
+      method,
+      note: note?.trim() || undefined,
+    };
+    const creditSettlements = [...(sale.creditSettlements ?? []), settlement];
+    const newSales = sales.map((s) => (s.id === saleId ? { ...s, creditSettlements } : s));
+    storage.setSales(newSales);
+    set({ sales: newSales });
+    return null;
   },
 
   loadCustomers: () => {

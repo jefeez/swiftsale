@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, BarChart3, CreditCard, DollarSign, Package, Receipt, Wallet } from 'lucide-react';
 import { usePOSStore } from '@/stores/posStore';
 import type { PaymentMethod } from '@/types/pos';
+import { paymentMethodLabel } from '@/lib/credit';
 
 type DailySales = {
   dateLabel: string;
@@ -21,12 +22,6 @@ type TopProduct = {
 
 const formatCurrency = (value: number) =>
   value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-
-const paymentMethodLabel: Record<PaymentMethod, string> = {
-  cash: 'Dinheiro',
-  card: 'Cartao',
-  pix: 'PIX',
-};
 
 export default function SalesReportsPage() {
   const { sales, loadSales, config } = usePOSStore();
@@ -61,7 +56,7 @@ export default function SalesReportsPage() {
   const averageTicket = activeSales.length > 0 ? grossRevenue / activeSales.length : 0;
 
   const paymentBreakdown = useMemo(() => {
-    const initial: Record<PaymentMethod, number> = { cash: 0, card: 0, pix: 0 };
+    const initial: Record<PaymentMethod, number> = { cash: 0, card: 0, pix: 0, credit: 0 };
     for (const sale of activeSales) {
       for (const payment of sale.payments) {
         initial[payment.method] += payment.amount;
@@ -226,7 +221,7 @@ export default function SalesReportsPage() {
                     <div className="flex items-center justify-between text-sm mb-1">
                       <span className="flex items-center gap-2">
                         <CreditCard className="w-4 h-4 text-muted-foreground" />
-                        {paymentMethodLabel[method]}
+                        {paymentMethodLabel(method)}
                       </span>
                       <span className="font-mono">{formatCurrency(value)}</span>
                     </div>

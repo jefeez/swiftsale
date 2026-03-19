@@ -6,7 +6,7 @@ import { PaymentModal } from '@/components/pos/PaymentModal';
 import { SalesHistory } from '@/components/pos/SalesHistory';
 import { SaleReceipt } from '@/components/pos/SaleReceipt';
 import { ProductManager } from '@/components/pos/ProductManager';
-import { Receipt, Moon, Sun, Settings, Users, UserCog } from 'lucide-react';
+import { Receipt, Moon, Sun, Settings, Users, UserCog, NotebookPen } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Sale } from '@/types/pos';
 
@@ -91,6 +91,14 @@ export default function POSPage() {
           >
             <Users className="w-4 h-4" />
             <span className="hidden sm:inline">Clientes</span>
+          </Link>
+          <Link
+            to="/contas"
+            className="pos-btn-secondary px-3 py-2 text-sm gap-1.5"
+            title="Contas e fiado"
+          >
+            <NotebookPen className="w-4 h-4" />
+            <span className="hidden sm:inline">Contas</span>
           </Link>
           <Link
             to="/usuarios"

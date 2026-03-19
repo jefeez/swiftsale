@@ -1,4 +1,5 @@
 import { usePOSStore } from '@/stores/posStore';
+import { paymentEntryLabel, saleFiadoBalance, sumCreditFromPayments } from '@/lib/credit';
 import { X, RotateCcw, Receipt } from 'lucide-react';
 
 interface Props {
@@ -53,13 +54,17 @@ export function SalesHistory({ open, onClose }: Props) {
                 ))}
               </div>
 
+              {sale.customerName && sumCreditFromPayments(sale.payments) > 0 && (
+                <p className="text-xs text-muted-foreground mb-1">
+                  Cliente: <span className="font-medium text-foreground">{sale.customerName}</span>
+                </p>
+              )}
               <div className="flex items-center justify-between pt-2 border-t">
                 <div className="text-sm">
                   <span className="text-muted-foreground">Pgto: </span>
                   {sale.payments.map((p, i) => (
-                    <span key={i} className="capitalize">
-                      {p.method === 'cash' ? 'Dinheiro' : p.method === 'card' ? 'Cartão' : 'PIX'}
-                      {' '}R$ {p.amount.toFixed(2)}
+                    <span key={i}>
+                      {paymentEntryLabel(p)} R$ {p.amount.toFixed(2)}
                       {i < sale.payments.length - 1 ? ' + ' : ''}
                     </span>
                   ))}
@@ -67,8 +72,13 @@ export function SalesHistory({ open, onClose }: Props) {
                     <span className="text-success"> (Troco: R$ {sale.change.toFixed(2)})</span>
                   )}
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-col items-end gap-1">
                   <span className="font-mono font-bold text-primary">R$ {sale.total.toFixed(2)}</span>
+                  {!sale.cancelled && saleFiadoBalance(sale) > 0 && (
+                    <span className="text-[10px] font-bold uppercase bg-destructive/15 text-destructive px-2 py-0.5 rounded">
+                      Fiado: R$ {saleFiadoBalance(sale).toFixed(2)}
+                    </span>
+                  )}
                   {!sale.cancelled && (
                     <button
                       onClick={() => { if (confirm('Cancelar esta venda?')) cancelSale(sale.id); }}

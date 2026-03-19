@@ -1,4 +1,5 @@
 import type { Sale } from '@/types/pos';
+import { paymentEntryLabel, saleFiadoBalance } from '@/lib/credit';
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
 
@@ -11,18 +12,21 @@ export function SaleReceipt({ sale, onClose }: Props) {
   const [copied, setCopied] = useState(false);
   if (!sale) return null;
 
+  const fiadoOpen = saleFiadoBalance(sale);
   const receiptText = [
     `===== CUPOM =====`,
     `Venda: ${sale.id}`,
     `Data: ${new Date(sale.date).toLocaleString('pt-BR')}`,
+    sale.customerName ? `Cliente: ${sale.customerName}` : '',
     ``,
     ...sale.items.map(i => `${i.product.name} x${i.quantity} = R$ ${i.subtotal.toFixed(2)}`),
     ``,
     `TOTAL: R$ ${sale.total.toFixed(2)}`,
-    ...sale.payments.map(p => `${p.method}: R$ ${p.amount.toFixed(2)}`),
+    ...sale.payments.map(p => `${paymentEntryLabel(p)}: R$ ${p.amount.toFixed(2)}`),
     sale.change > 0 ? `Troco: R$ ${sale.change.toFixed(2)}` : '',
+    fiadoOpen > 0 ? `Fiado em aberto: R$ ${fiadoOpen.toFixed(2)}` : '',
     `=================`,
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 
   const copyReceipt = () => {
     navigator.clipboard.writeText(receiptText);
